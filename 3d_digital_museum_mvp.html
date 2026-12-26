@@ -1,0 +1,1800 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title> — 3D Digital Museum</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <!-- PDF.js for Real PDF Book Rendering -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #07080d;
+      font-family: 'Inter', sans-serif; color: #f4f1ea;
+    }
+    #canvas-container {
+      position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1;
+      cursor: grab;
+    }
+    #canvas-container:active { cursor: grabbing; }
+
+    .font-display { font-family: 'Cinzel', serif; }
+    .font-serif-art { font-family: 'Playfair Display', serif; }
+    .font-mono-tech { font-family: 'JetBrains Mono', monospace; }
+
+    /* Glassmorphism HUD */
+    .glass-panel {
+      background: rgba(12, 14, 22, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(212, 175, 55, 0.25);
+      box-shadow: 0 10px 35px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Crosshair for Pointer Lock */
+    #crosshair {
+      position: fixed; top: 50%; left: 50%;
+      width: 8px; height: 8px; border-radius: 50%;
+      background: rgba(212, 175, 55, 0.85);
+      box-shadow: 0 0 10px rgba(212, 175, 55, 0.9);
+      transform: translate(-50%, -50%);
+      pointer-events: none; z-index: 15; display: none;
+    }
+
+    /* Realistic Flipbook Styling */
+    .book-wrapper {
+      perspective: 2200px;
+    }
+    .book-spread {
+      display: flex; position: relative;
+      background: #2a1c14;
+      padding: 14px; border-radius: 10px;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.85), inset 0 0 12px rgba(212,175,55,0.25);
+      border: 2px solid #5a3c28;
+    }
+    .book-page {
+      position: relative;
+      width: 380px; height: 500px;
+      background: #f8f2e4;
+      background-image: radial-gradient(rgba(139, 109, 76, 0.06) 1px, transparent 0);
+      background-size: 16px 16px;
+      color: #241b15;
+      overflow: hidden;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+    }
+    .book-page-left {
+      border-radius: 4px 0 0 4px;
+      box-shadow: inset -18px 0 28px -10px rgba(45, 28, 15, 0.32), inset 2px 0 6px rgba(0,0,0,0.08);
+      border-right: 1px solid rgba(110, 82, 55, 0.25);
+    }
+    .book-page-right {
+      border-radius: 0 4px 4px 0;
+      box-shadow: inset 18px 0 28px -10px rgba(45, 28, 15, 0.32), inset -2px 0 6px rgba(0,0,0,0.08);
+    }
+    .page-flip-next {
+      animation: flipNext 0.45s ease;
+    }
+    .page-flip-prev {
+      animation: flipPrev 0.45s ease;
+    }
+    @keyframes flipNext {
+      0% { transform: rotateY(0deg); opacity: 1; }
+      50% { transform: rotateY(-18deg) scale(0.98); opacity: 0.7; }
+      100% { transform: rotateY(0deg); opacity: 1; }
+    }
+    @keyframes flipPrev {
+      0% { transform: rotateY(0deg); opacity: 1; }
+      50% { transform: rotateY(18deg) scale(0.98); opacity: 0.7; }
+      100% { transform: rotateY(0deg); opacity: 1; }
+    }
+    @media (max-width: 860px) {
+      .book-page { width: 82vw; max-width: 360px; height: 60vh; max-height: 480px; }
+      .book-page-left { display: none; }
+      .book-page-right { border-radius: 4px; box-shadow: inset 12px 0 20px -10px rgba(45,28,15,0.3); }
+    }
+
+    /* Allow text selection inside modals */
+    .selectable, .selectable * { user-select: text; -webkit-user-select: text; }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(255,255,255,0.04); }
+    ::-webkit-scrollbar-thumb { background: rgba(212,175,55,0.45); border-radius: 99px; }
+  </style>
+</head>
+<body>
+
+  <!-- 3D WebGL Container -->
+  <div id="canvas-container"></div>
+  <div id="crosshair"></div>
+
+  <!-- Top Minimal HUD -->
+  <header class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <div class="glass-panel rounded-2xl px-4 py-2.5 flex items-center gap-3 pointer-events-auto">
+      <div class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_10px_#fbbf24]"></div>
+      <div>
+        <div class="text-[10px] uppercase tracking-[0.22em] text-amber-300/80">3D Digital Museum</div>
+        <div id="hud-room-name" class="font-display text-sm sm:text-base font-semibold tracking-wide text-amber-50">Grand Entrance</div>
+      </div>
+    </div>
+
+    <div class="glass-panel rounded-2xl px-3 py-2 flex items-center gap-2 pointer-events-auto text-xs text-slate-300">
+      <span class="hidden md:inline text-slate-400">WASD / Arrows: Move &bull; Drag: Look &bull; Click: Interact</span>
+      <button id="btn-pointer-lock" class="px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/30 text-amber-200 transition text-xs font-medium">
+        FPS Look
+      </button>
+      <button id="btn-help" class="px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 text-slate-200 transition text-xs">
+        Guide
+      </button>
+    </div>
+  </header>
+
+  <!-- Floating Interaction Prompt -->
+  <div id="interact-prompt" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-20 pointer-events-none opacity-0 transition-opacity duration-200">
+    <div class="glass-panel rounded-full px-5 py-2.5 flex items-center gap-2.5 border-amber-400/50">
+      <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+      <span id="interact-prompt-text" class="text-sm font-medium text-amber-100 tracking-wide">Click to Interact</span>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300">
+    <div class="glass-panel rounded-xl px-4 py-2.5 text-sm text-amber-100 border-amber-400/40" id="toast-text"></div>
+  </div>
+
+  <!-- Mobile Touch Controls (visible on small screens) -->
+  <div class="fixed bottom-24 right-3 z-20 flex flex-col items-center gap-1.5 sm:hidden">
+    <button data-move="forward" class="touch-move-btn glass-panel w-11 h-11 rounded-xl flex items-center justify-center text-amber-200 active:bg-amber-500/30">▲</button>
+    <div class="flex gap-1.5">
+      <button data-move="left" class="touch-move-btn glass-panel w-11 h-11 rounded-xl flex items-center justify-center text-amber-200 active:bg-amber-500/30">◀</button>
+      <button data-move="backward" class="touch-move-btn glass-panel w-11 h-11 rounded-xl flex items-center justify-center text-amber-200 active:bg-amber-500/30">▼</button>
+      <button data-move="right" class="touch-move-btn glass-panel w-11 h-11 rounded-xl flex items-center justify-center text-amber-200 active:bg-amber-500/30">▶</button>
+    </div>
+  </div>
+
+  <!-- Bottom Quick-Navigation Room Selector HUD -->
+  <nav class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 max-w-[96vw] overflow-x-auto">
+    <div class="glass-panel rounded-2xl p-1.5 flex items-center gap-1 whitespace-nowrap">
+      <button onclick="teleportTo('entrance')" data-nav="entrance" class="nav-btn px-3 py-2 rounded-xl text-xs font-medium transition hover:bg-white/10 text-amber-200 bg-amber-500/20">Entrance</button>
+      <button onclick="teleportTo('atrium')" data-nav="atrium" class="nav-btn px-3 py-2 rounded-xl text-xs font-medium transition hover:bg-white/10 text-slate-300">Atrium</button>
+      <button onclick="teleportTo('room1')" data-nav="room1" class="nav-btn px-3 py-2 rounded-xl text-xs font-medium transition hover:bg-white/10 text-slate-300">1. Axioms &amp; Verse</button>
+      <button onclick="teleportTo('room2')" data-nav="room2" class="nav-btn px-3 py-2 rounded-xl text-xs font-medium transition hover:bg-white/10 text-slate-300">2. Sketch &amp; Song</button>
+      <button onclick="teleportTo('room3')" data-nav="room3" class="nav-btn px-3 py-2 rounded-xl text-xs font-medium transition hover:bg-white/10 text-slate-300">3. Digital Lab</button>
+      <button onclick="teleportTo('room4')" data-nav="room4" class="nav-btn px-3 py-2 rounded-xl text-xs font-medium transition hover:bg-white/10 text-slate-300">4. Living Book</button>
+    </div>
+  </nav>
+
+  <!-- Hidden File Inputs for Uploads -->
+  <input type="file" id="upload-math-input" accept="image/*" class="hidden" />
+  <input type="file" id="upload-sketch-input" accept="image/*" class="hidden" />
+  <input type="file" id="upload-pdf-input" accept="application/pdf" class="hidden" />
+
+  <!-- ========================================================= -->
+  <!-- UNIVERSAL MODAL CONTAINER                                 -->
+  <!-- ========================================================= -->
+  <div id="modal-backdrop" class="fixed inset-0 z-40 bg-black/75 backdrop-blur-md hidden items-center justify-center p-3 sm:p-6">
+    <div id="modal-card" class="glass-panel selectable rounded-3xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden border border-amber-400/35">
+      <!-- Modal Header -->
+      <div class="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-white/[0.02]">
+        <div>
+          <div id="modal-subtitle" class="text-[11px] uppercase tracking-[0.2em] text-amber-300/80">Exhibit</div>
+          <h2 id="modal-title" class="font-display text-lg sm:text-xl font-semibold text-amber-50">Title</h2>
+        </div>
+        <button onclick="closeModal()" class="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/15 flex items-center justify-center text-slate-300 hover:text-white transition text-lg">&times;</button>
+      </div>
+      <!-- Modal Body -->
+      <div id="modal-body" class="p-5 sm:p-6 overflow-y-auto flex-1"></div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- FLIPBOOK READER MODAL (ROOM 4)                            -->
+  <!-- ========================================================= -->
+  <div id="flipbook-backdrop" class="fixed inset-0 z-40 bg-black/85 backdrop-blur-md hidden flex-col items-center justify-center p-3">
+    <div class="w-full max-w-4xl flex flex-wrap items-center justify-between gap-2 mb-3 px-2">
+      <div>
+        <div class="text-[10px] uppercase tracking-[0.22em] text-amber-300/80">Room 4 &bull; The Living Book Library</div>
+        <div id="book-header-title" class="font-display text-base sm:text-lg text-amber-50">Chronicles of Her — Interactive Edition</div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="document.getElementById('upload-pdf-input').click()" class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-100 text-xs font-medium transition">
+          Upload PDF Book
+        </button>
+        <button onclick="closeFlipbook()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-medium transition">
+          Close
+        </button>
+      </div>
+    </div>
+
+    <div class="book-wrapper">
+      <div class="book-spread" id="book-spread">
+        <div class="book-page book-page-left p-6 sm:p-8 flex flex-col justify-between" id="book-page-left"></div>
+        <div class="book-page book-page-right p-6 sm:p-8 flex flex-col justify-between" id="book-page-right"></div>
+      </div>
+    </div>
+
+    <div class="mt-4 flex items-center gap-4">
+      <button onclick="turnBookPage(-1)" class="px-4 py-2 rounded-xl glass-panel hover:bg-amber-500/25 text-amber-100 text-sm transition">&larr; Previous</button>
+      <span id="book-page-indicator" class="text-xs font-mono-tech text-amber-200/90">Pages 1 - 2 of 6</span>
+      <button onclick="turnBookPage(1)" class="px-4 py-2 rounded-xl glass-panel hover:bg-amber-500/25 text-amber-100 text-sm transition">Next &rarr;</button>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MAIN JAVASCRIPT APPLICATION                               -->
+  <!-- ========================================================= -->
+  <script>
+    // Configure PDF.js worker
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    // ---------------------------------------------------------
+    // 1. GLOBAL STATE & MUSEUM CONTENT DATA
+    // ---------------------------------------------------------
+    let scene, camera, renderer, clock;
+    let interactiveObjects = [];
+    let hoveredObject = null;
+    let doorsOpen = false;
+    let doorProgress = 0; // 0 = closed, 1 = open
+    let leftDoorPivot, rightDoorPivot;
+    let floatingParticles, orbitalGroup, floatingBookMesh;
+    let mathFrameMeshes = [];
+    let sketchFrameMeshes = [];
+    let activeUploadTargetMesh = null;
+
+    // Camera & Movement State
+    const player = {
+      pos: new THREE.Vector3(0, 1.75, 34),
+      yaw: 0,      // 0 = looking toward -Z
+      pitch: 0.02,
+      speed: 7.5
+    };
+    const keys = { forward: false, backward: false, left: false, right: false };
+    let isDragging = false;
+    let dragMoved = false;
+    let lastMouseX = 0, lastMouseY = 0;
+    let isPointerLocked = false;
+    let activeGameLoopId = null;
+
+    // Room teleport presets
+    const ROOM_TELEPORTS = {
+      entrance: { pos: [0, 1.75, 34], yaw: 0, name: 'Grand Entrance' },
+      atrium:   { pos: [0, 1.75, 6],  yaw: 0, name: 'Central Atrium' },
+      room1:    { pos: [-12, 1.75, -19], yaw: 0, name: 'Room 1: Hall of Axioms & Verse' },
+      room2:    { pos: [-25, 1.75, 0], yaw: Math.PI / 2, name: 'Room 2: Gallery of Sketch & Song' },
+      room3:    { pos: [25, 1.75, 0], yaw: -Math.PI / 2, name: 'Room 3: Digital Lab' },
+      room4:    { pos: [12, 1.75, -19], yaw: 0, name: 'Room 4: The Living Book Library' }
+    };
+
+    // Room 1 Poems (Psychology, Philosophy, Physics, Mathematics)
+    const ROOM1_POEMS = [
+      {
+        id: 'poem-psych',
+        discipline: 'Between',
+        title: 'Beyond Survival',
+        accent: '#a78bfa',
+        body: `Conversation start with badminton,\nRelaxing the nervous system begins\nfrom cortisol to oxytocin.\nRelationships are not the games where\nwe love the game, not the players;\nrather,a relationship is about the other half,\nHealthy habits become identity\nUnhealthy habits become non-identity,\nA real renaissance begins with \ndeeper depth in broad domains.\nFinally starting the human language\nrather than only the language of the\nuniversal language & patterns,\nActively recalling numbers and \nname is not the challenge anymore.\nRestraint is new identity\nnot the flight mode,\nDoing role and taking ownership \nare not treating as optional, \nbut as at all costs,\nGetting the own human's destiny,\nInnovation and system building\nis the flow state, not the money,\nAttain the unexceptional potential,\nevery pattern feel familiar,\nHumanizing is not an attainment\nbut a normal human's core,\nlastly, attain the last stage of healing\nand enter the rebirth stage..`
+      },
+      {
+        id: 'poem-phil',
+        discipline: '',
+        title: '',
+        accent: '#fbbf24',
+        body: ``
+      },
+      {
+        id: 'poem-phys',
+        discipline: 'Her',
+        title: 'Einstein in lip gloss',
+        accent: '#38bdf8',
+        body: `You carry the kind of soul that makes\npeople believe goodness still exists;\nEven if every language lived within me\nyour beauty would remain untranslated ;\nMelanin only changes the shade\nnever the worth of the painting;\nYour empathy feels like a language most\npeople spend their whole lives trying to learn;\nIf knowledge were the sky\nyour mind would be the horizon;\nYou question the world like a philosopher\nyet hold people like a psychologist;\nYou carry the soul of a renaissance mind\nin a world obsessed with specialization;\nYou carry manners not as a performance\nbut as a reflection of your character,\nEspecially inner beauty feels heaven;\nAn athlete with best stamina,\nwith reflexes faster than a blink;\nYou made me understand the difference\nbetween attraction and reverence;\nYou ended the storm of lust within me\ntaught my heart the calmness of Selflessness;\nYou carry the warmth future children deserve;\nThe universe crossed infinite paths just\nto let our souls recognize each other;
+`
+      },
+      {
+        id: 'poem-math',
+        discipline: 'Something',
+        title: 'US',
+        accent: '#f472b6',
+        body: `Himanshi is beauty with brain;\nYou Know the human's language with \nunderstanding of linguistics & brain;\nQuestioning the world with matching the why;\nI changed in many ways by you\n but rediscovering the human destiny \nand withdrawing victim mindset \nchanged my life completely;\nRewiring the nervous system, \nRewriting the deep wounds;\ntransforming my healing journey into rebirth,\nturning mental disorders into superpowers;\nThere may be countless psychologists on Earth,\nbut you're the one who I always want to heal myself;\nIf every language lived within me your beauty would remain untranslated;\nIf you find a thousand lovers, let me be one of them,\nIf you find only one, let it be me,\nBut if no one loves you, then know that I must be dead,\nPeople promise to bring you the moon and stars, but I'll give you a mirror;\nI understand the Universe language, You Understand the Human Language;\nI make the better Universe, You make the better Human;\nTwo Polymath met with emotional understanding,\nAnd if the Universe truly crossed infinite paths for us to meet,\nwould you let destiny write our next chapter?\nI want to ask you, Himanshi—\nwill you be my girlfriend\nand let our story become\nmy favourite discovery in this Universe?
+`
+      }
+    ];
+
+    // Room 2 Song Lyrics
+    const ROOM2_LYRICS = [
+      {
+        title: 'Path to the devotion',
+        subtitle: 'beyond life',
+        body: `In the middle of my life, you met me and set me in the deeper side.....\nyour eyes are the blue ocean, with touching the emotion....\nYour hairs are  the human side , which everyone think they've their side.....\nLanguage is the parameter, but your Beauty is the accelerator.....\n........................................\nIn the middle of my life, you met me and set me in the deeper side.....\nyour hairs are  the blue ocean, with touching the emotion....\nYour body is the devotion, with express all the emotions.....\nYou face is not just a case, but wait to meet with deeper fate........\nYour taste is spicy, but mine is wisely....\nYou'll always a bride, with touching the human side....\nDevotion is the path, but talking with you is my best part........\nUnderstanding the emotions, is the way to devotion......\nIn the middle of my life, you met me and set me in the deeper side..........`
+      },
+      {
+        title: 'Life after you',
+        subtitle: 'somehthing ',
+        body: `Life after you, tide become bright....\nYou make the nerve into ours, with touching the deeper hours....\nDebating is the way to express emotion,\n but talking with you is expressing the devotion....\n...............................\nLife after you, tide become bright....\nYou make the nerve into ours, with touching the deeper hours....\nLife after you, tide become bright....\nYou make the nerve into ours, with touching the deeper hours....\nLife is about hope, but you make the dope into hope....\nWounds are the past,  but you make the past into better seeing in the wast....\nMeeting self is human destiny, but meeting you is my destiny...\nLife after you, tide become bright....\nYou make the nerve into ours, with touching the deeper hours....`
+      },
+      
+    ];
+
+    // ---------------------------------------------------------
+    // 2. UTILITY: TOAST & PROCEDURAL CANVAS TEXTURES
+    // ---------------------------------------------------------
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-text').textContent = msg;
+      el.classList.remove('opacity-0');
+      el.classList.add('opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+      }, 2800);
+    }
+
+    function createMarbleTexture(baseColor = '#12141d', veinColor = '#2a2e3f', goldVein = false) {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = baseColor;
+      ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 24; i++) {
+        ctx.beginPath();
+        ctx.moveTo(Math.random() * 512, Math.random() * 512);
+        ctx.bezierCurveTo(
+          Math.random() * 512, Math.random() * 512,
+          Math.random() * 512, Math.random() * 512,
+          Math.random() * 512, Math.random() * 512
+        );
+        ctx.strokeStyle = (goldVein && i % 5 === 0) ? 'rgba(212,175,55,0.22)' : veinColor;
+        ctx.lineWidth = Math.random() * 2.5 + 0.5;
+        ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createSignTexture(title, subtitle, accent = '#d4af37', bg = '#0e1018') {
+      const c = document.createElement('canvas');
+      c.width = 1024; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 1024, 256);
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 8;
+      ctx.strokeRect(14, 14, 996, 228);
+
+      ctx.fillStyle = accent;
+      ctx.font = '600 32px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(subtitle.toUpperCase(), 512, 85);
+
+      ctx.fillStyle = '#f8f5ee';
+      ctx.font = '700 62px Cinzel, serif';
+      ctx.fillText(title, 512, 170);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createPoemCanvasTexture(poem) {
+      const c = document.createElement('canvas');
+      c.width = 768; c.height = 1024;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, 0, 1024);
+      grad.addColorStop(0, '#0f1224');
+      grad.addColorStop(1, '#191d38');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 768, 1024);
+
+      ctx.strokeStyle = poem.accent;
+      ctx.lineWidth = 6;
+      ctx.strokeRect(28, 28, 712, 968);
+
+      ctx.fillStyle = poem.accent;
+      ctx.font = '600 28px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(poem.discipline.toUpperCase(), 384, 105);
+
+      ctx.fillStyle = '#f8f4ea';
+      ctx.font = '700 44px Cinzel, serif';
+      ctx.fillText(poem.title, 384, 175);
+
+      ctx.fillStyle = 'rgba(212,175,55,0.5)';
+      ctx.fillRect(284, 210, 200, 3);
+
+      ctx.fillStyle = '#e5e7eb';
+      ctx.font = 'italic 30px "Playfair Display", serif';
+      const lines = poem.body.split('\n');
+      let y = 290;
+      lines.forEach(line => {
+        ctx.fillText(line, 384, y);
+        y += 54;
+      });
+
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.font = '400 22px Inter, sans-serif';
+      ctx.fillText('Click frame to read closely', 384, 955);
+
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createMathFormTexture(index) {
+      const c = document.createElement('canvas');
+      c.width = 800; c.height = 600;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#090d1a';
+      ctx.fillRect(0, 0, 800, 600);
+
+      // Subtle blueprint grid
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.12)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < 800; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 600); ctx.stroke(); }
+      for (let y = 0; y < 600; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(800, y); ctx.stroke(); }
+
+      // Draw Parametric Heart or Golden Spiral
+      ctx.save();
+      ctx.translate(400, 280);
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      if (index === 0) {
+        for (let t = 0; t <= Math.PI * 2; t += 0.02) {
+          const x = 16 * Math.pow(Math.sin(t), 3) * 8.5;
+          const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * 8.5;
+          if (t === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+      } else {
+        for (let t = 0; t < Math.PI * 6; t += 0.05) {
+          const r = 6 * Math.exp(0.18 * t);
+          const x = r * Math.cos(t);
+          const y = r * Math.sin(t);
+          if (t === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = '#fde68a';
+      ctx.font = '600 28px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(index === 0 ? 'r(t) = 16 sin³(t), 13 cos(t) - 5 cos(2t)...' : 'φ = (1 + √5) / 2  |  e^(iπ) + 1 = 0', 400, 75);
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '500 22px Inter, sans-serif';
+      ctx.fillText('MATHEMATICAL FORM — Click to Upload Your Own Photo', 400, 545);
+
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createSketchTexture(index) {
+      const c = document.createElement('canvas');
+      c.width = 700; c.height = 900;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#f4efe6';
+      ctx.fillRect(0, 0, 700, 900);
+
+      // Subtle paper grain
+      for (let i = 0; i < 1500; i++) {
+        ctx.fillStyle = 'rgba(60,50,40,0.03)';
+        ctx.fillRect(Math.random() * 700, Math.random() * 900, 2, 2);
+      }
+
+      ctx.strokeStyle = '#2d2926';
+      ctx.lineCap = 'round';
+      if (index === 0) {
+        // Stylized graphite portrait silhouette
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(350, 340, 110, 145, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        // Flowing hair strokes
+        for (let i = 0; i < 18; i++) {
+          ctx.lineWidth = 1.5 + Math.random() * 2;
+          ctx.beginPath();
+          ctx.moveTo(250 + i * 11, 210);
+          ctx.bezierCurveTo(180 + i * 12, 360, 220 + i * 10, 540, 160 + i * 18, 690);
+          ctx.stroke();
+        }
+      } else if (index === 1) {
+        // Botanical rose sketch
+        ctx.translate(350, 380);
+        for (let a = 0; a < Math.PI * 8; a += 0.12) {
+          const r = 12 + a * 7;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * r * 0.4, Math.sin(a) * r * 0.4, r * 0.5, a, a + 1.2);
+          ctx.stroke();
+        }
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.beginPath(); ctx.moveTo(350, 510); ctx.quadraticCurveTo(330, 640, 360, 760); ctx.stroke();
+      } else {
+        // Crescent moon & stars graphite sketch
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(350, 390, 150, 0.4, Math.PI * 1.75);
+        ctx.arc(410, 360, 130, Math.PI * 1.65, 0.55, true);
+        ctx.stroke();
+        for (let i = 0; i < 12; i++) {
+          const sx = 120 + Math.random() * 460;
+          const sy = 140 + Math.random() * 520;
+          ctx.beginPath(); ctx.moveTo(sx - 10, sy); ctx.lineTo(sx + 10, sy);
+          ctx.moveTo(sx, sy - 10); ctx.lineTo(sx, sy + 10); ctx.stroke();
+        }
+      }
+
+      ctx.fillStyle = '#5c534a';
+      ctx.font = 'italic 26px "Playfair Display", serif';
+      ctx.textAlign = 'center';
+      const labels = ['Study I — Graphite Silhouette', 'Study II — Rose in Charcoal', 'Study III — Nocturne Sketch'];
+      ctx.fillText(labels[index], 350, 815);
+      ctx.font = '500 18px Inter, sans-serif';
+      ctx.fillText('Click to Inspect or Upload Your Sketch', 350, 855);
+
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createLyricPlaqueTexture(lyric) {
+      const c = document.createElement('canvas');
+      c.width = 768; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#1b1613';
+      ctx.fillRect(0, 0, 768, 512);
+      ctx.strokeStyle = '#d4af37';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(18, 18, 732, 476);
+
+      ctx.fillStyle = '#d4af37';
+      ctx.font = '600 22px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('SONG LYRICS', 384, 72);
+
+      ctx.fillStyle = '#faf6f0';
+      ctx.font = '700 40px "Playfair Display", serif';
+      ctx.fillText(lyric.title, 384, 132);
+
+      ctx.fillStyle = '#d6cfc7';
+      ctx.font = 'italic 24px "Playfair Display", serif';
+      const preview = lyric.body.split('\n').slice(0, 6);
+      let y = 200;
+      preview.forEach(line => { ctx.fillText(line, 384, y); y += 40; });
+
+      ctx.fillStyle = 'rgba(212,175,55,0.75)';
+      ctx.font = '500 20px Inter, sans-serif';
+      ctx.fillText('Click to Read Full Lyrics', 384, 465);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createTerminalScreenTexture(title, tag, colorHex) {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 384;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#060913';
+      ctx.fillRect(0, 0, 512, 384);
+      ctx.strokeStyle = colorHex;
+      ctx.lineWidth = 8;
+      ctx.strokeRect(12, 12, 488, 360);
+
+      ctx.fillStyle = colorHex;
+      ctx.font = '600 24px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(`[ ${tag} ]`, 256, 110);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 42px Inter, sans-serif';
+      ctx.fillText(title, 256, 195);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.65)';
+      ctx.font = '400 22px "JetBrains Mono", monospace';
+      ctx.fillText('> CLICK TO LAUNCH <', 256, 290);
+      return new THREE.CanvasTexture(c);
+    }
+
+    // ---------------------------------------------------------
+    // 3. BUILD THE 3D MUSEUM SCENE
+    // ---------------------------------------------------------
+    function init3D() {
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color('#06070d');
+      scene.fog = new THREE.FogExp2('#06070d', 0.011);
+
+      camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 160);
+      camera.position.copy(player.pos);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+      clock = new THREE.Clock();
+
+      // Global Ambient Light
+      scene.add(new THREE.AmbientLight(0xdbeafe, 0.42));
+
+      buildGrandEntrance();
+      buildCentralAtrium();
+      buildRoom1Axioms();
+      buildRoom2SketchSong();
+      buildRoom3DigitalLab();
+      buildRoom4Library();
+      buildFloatingParticles();
+
+      setupEventListeners();
+      animate();
+    }
+
+    function registerInteractive(mesh, config) {
+      mesh.userData = { interactive: true, ...config };
+      interactiveObjects.push(mesh);
+      return mesh;
+    }
+
+    function addWall(w, h, d, x, y, z, mat) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      mesh.position.set(x, y, z);
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+      return mesh;
+    }
+
+    // --- A. GRAND ENTRANCE (z: 16 to 40) ---
+    function buildGrandEntrance() {
+      const darkMarble = new THREE.MeshStandardMaterial({
+        map: createMarbleTexture('#0e1018', '#23283b', true),
+        roughness: 0.25, metalness: 0.2
+      });
+      const goldMat = new THREE.MeshStandardMaterial({
+        color: 0xd4af37, roughness: 0.28, metalness: 0.85
+      });
+
+      // Courtyard floor
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(34, 28), darkMarble);
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.set(0, 0, 30);
+      scene.add(floor);
+
+      // Red/Gold carpet runner
+      const runner = new THREE.Mesh(
+        new THREE.PlaneGeometry(5.5, 22),
+        new THREE.MeshStandardMaterial({ color: 0x3b0f19, roughness: 0.8 })
+      );
+      runner.rotation.x = -Math.PI / 2;
+      runner.position.set(0, 0.015, 28);
+      scene.add(runner);
+
+      // Grand Pillars flanking the entrance
+      const pillarGeo = new THREE.CylinderGeometry(0.85, 0.95, 11, 24);
+      [-7.5, -12, 7.5, 12].forEach(px => {
+        const p = new THREE.Mesh(pillarGeo, darkMarble);
+        p.position.set(px, 5.5, 18.5);
+        scene.add(p);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 2.2), goldMat);
+        cap.position.set(px, 11, 18.5);
+        scene.add(cap);
+      });
+
+      // Architrave & Grand Sign above Entrance
+      addWall(28, 3, 2.5, 0, 11.5, 16.5, darkMarble);
+      const sign = new THREE.Mesh(
+        new THREE.PlaneGeometry(11, 2.4),
+        new THREE.MeshBasicMaterial({ map: createSignTexture('THE ETERNAL MUSE', '3D Digital Museum', '#d4af37', '#0a0c14') })
+      );
+      sign.position.set(0, 11.5, 17.85);
+      scene.add(sign);
+
+      // Giant Double Doors at z = 16
+      const doorMat = new THREE.MeshStandardMaterial({
+        map: createMarbleTexture('#11131e', '#1e2233', true),
+        roughness: 0.3, metalness: 0.35
+      });
+
+      leftDoorPivot = new THREE.Group();
+      leftDoorPivot.position.set(-4.2, 0, 16.2);
+      scene.add(leftDoorPivot);
+
+      rightDoorPivot = new THREE.Group();
+      rightDoorPivot.position.set(4.2, 0, 16.2);
+      scene.add(rightDoorPivot);
+
+      const leafGeo = new THREE.BoxGeometry(4.1, 9.6, 0.45);
+      const leftLeaf = new THREE.Mesh(leafGeo, doorMat);
+      leftLeaf.position.set(2.05, 4.8, 0);
+      leftDoorPivot.add(leftLeaf);
+
+      const rightLeaf = new THREE.Mesh(leafGeo, doorMat);
+      rightLeaf.position.set(-2.05, 4.8, 0);
+      rightDoorPivot.add(rightLeaf);
+
+      // Gold inlays & handles on doors
+      const handleGeo = new THREE.TorusGeometry(0.35, 0.06, 12, 24);
+      const lHandle = new THREE.Mesh(handleGeo, goldMat);
+      lHandle.position.set(3.5, 4.2, 0.3);
+      leftDoorPivot.add(lHandle);
+
+      const rHandle = new THREE.Mesh(handleGeo, goldMat);
+      rHandle.position.set(-3.5, 4.2, 0.3);
+      rightDoorPivot.add(rHandle);
+
+      // Register both doors as interactive
+      const doorAction = () => toggleGrandDoors();
+      registerInteractive(leftLeaf, { prompt: 'Click to Open / Close Grand Doors (or press E)', onClick: doorAction });
+      registerInteractive(rightLeaf, { prompt: 'Click to Open / Close Grand Doors (or press E)', onClick: doorAction });
+
+      // Warm Entrance Spotlights
+      const entLight = new THREE.PointLight(0xffd27d, 2.2, 35);
+      entLight.position.set(0, 10, 24);
+      scene.add(entLight);
+    }
+
+    function toggleGrandDoors() {
+      doorsOpen = !doorsOpen;
+      showToast(doorsOpen ? 'The Grand Doors open — welcome to the Central Atrium.' : 'Grand Doors closing.');
+    }
+
+    // --- B. CENTRAL ATRIUM (x: -22 to 22, z: -16 to 16) ---
+    function buildCentralAtrium() {
+      const floorMat = new THREE.MeshStandardMaterial({
+        map: createMarbleTexture('#141724', '#262b40', true),
+        roughness: 0.18, metalness: 0.25
+      });
+      const wallMat = new THREE.MeshStandardMaterial({
+        map: createMarbleTexture('#181c2b', '#272c42', false),
+        roughness: 0.55
+      });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.3, metalness: 0.85 });
+
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(44, 32), floorMat);
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.set(0, 0, 0);
+      scene.add(floor);
+
+      // Central Golden Compass Medallion
+      const medallion = new THREE.Mesh(new THREE.RingGeometry(3.2, 3.6, 48), goldMat);
+      medallion.rotation.x = -Math.PI / 2;
+      medallion.position.set(0, 0.02, 0);
+      scene.add(medallion);
+
+      // Starry Skylight Ceiling
+      const skyGeo = new THREE.PlaneGeometry(44, 32);
+      const skyCanvas = document.createElement('canvas');
+      skyCanvas.width = 512; skyCanvas.height = 512;
+      const sctx = skyCanvas.getContext('2d');
+      sctx.fillStyle = '#050712';
+      sctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 320; i++) {
+        sctx.fillStyle = `rgba(255, 244, 214, ${Math.random() * 0.9})`;
+        sctx.beginPath();
+        sctx.arc(Math.random() * 512, Math.random() * 512, Math.random() * 1.6, 0, Math.PI * 2);
+        sctx.fill();
+      }
+      const ceiling = new THREE.Mesh(skyGeo, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(skyCanvas) }));
+      ceiling.rotation.x = Math.PI / 2;
+      ceiling.position.set(0, 12.5, 0);
+      scene.add(ceiling);
+
+      // South Wall (around Grand Doors)
+      addWall(17.8, 12.5, 0.8, -13.1, 6.25, 16, wallMat);
+      addWall(17.8, 12.5, 0.8, 13.1, 6.25, 16, wallMat);
+
+      // North Wall with 2 portals: Room 1 at x=-12, Room 4 at x=+12
+      addWall(6.5, 12.5, 0.8, -18.75, 6.25, -16, wallMat);
+      addWall(17, 12.5, 0.8, 0, 6.25, -16, wallMat);
+      addWall(6.5, 12.5, 0.8, 18.75, 6.25, -16, wallMat);
+      addWall(7, 4.5, 0.8, -12, 10.25, -16, wallMat);
+      addWall(7, 4.5, 0.8, 12, 10.25, -16, wallMat);
+
+      // West Wall with portal to Room 2 at z=0
+      addWall(0.8, 12.5, 12.5, -22, 6.25, -9.75, wallMat);
+      addWall(0.8, 12.5, 12.5, -22, 6.25, 9.75, wallMat);
+      addWall(0.8, 4.5, 7, -22, 10.25, 0, wallMat);
+
+      // East Wall with portal to Room 3 at z=0
+      addWall(0.8, 12.5, 12.5, 22, 6.25, -9.75, wallMat);
+      addWall(0.8, 12.5, 12.5, 22, 6.25, 9.75, wallMat);
+      addWall(0.8, 4.5, 7, 22, 10.25, 0, wallMat);
+
+      // Portal Signs & Clickable Portal Triggers
+      const portals = [
+        { pos: [-12, 9.2, -15.5], rotY: 0, title: 'AXIOMS & VERSE', sub: 'Room I • Psych • Phil • Physics • Math', color: '#818cf8', target: 'room1' },
+        { pos: [12, 9.2, -15.5], rotY: 0, title: 'THE LIVING BOOK', sub: 'Room IV • Interactive Library', color: '#f59e0b', target: 'room4' },
+        { pos: [-21.5, 9.2, 0], rotY: Math.PI / 2, title: 'SKETCH & SONG', sub: 'Room II • Fine Art & Lyrics', color: '#fb7185', target: 'room2' },
+        { pos: [21.5, 9.2, 0], rotY: -Math.PI / 2, title: 'DIGITAL LAB', sub: 'Room III • Software • Web • Game • AI', color: '#2dd4bf', target: 'room3' }
+      ];
+
+      portals.forEach(p => {
+        const signMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(7.2, 1.8),
+          new THREE.MeshBasicMaterial({ map: createSignTexture(p.title, p.sub, p.color, '#0c0f1a') })
+        );
+        signMesh.position.set(...p.pos);
+        signMesh.rotation.y = p.rotY;
+        scene.add(signMesh);
+        registerInteractive(signMesh, {
+          prompt: `Click to Enter ${p.title}`,
+          onClick: () => teleportTo(p.target)
+        });
+      });
+
+      // Atrium Lighting
+      const atriumLight = new THREE.PointLight(0xfff1d0, 1.6, 48);
+      atriumLight.position.set(0, 11, 0);
+      scene.add(atriumLight);
+    }
+
+    // --- C. ROOM 1: HALL OF AXIOMS & VERSE (x: -22 to -2, z: -38 to -16) ---
+    function buildRoom1Axioms() {
+      const floorMat = new THREE.MeshStandardMaterial({ color: 0x0b0e1c, roughness: 0.25, metalness: 0.35 });
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0x11162e, roughness: 0.65 });
+      const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.25, metalness: 0.85 });
+
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 22), floorMat);
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.set(-12, 0, -27);
+      scene.add(floor);
+
+      const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(20, 22), new THREE.MeshBasicMaterial({ color: 0x070a18 }));
+      ceiling.rotation.x = Math.PI / 2;
+      ceiling.position.set(-12, 10, -27);
+      scene.add(ceiling);
+
+      // Walls
+      addWall(20, 10, 0.6, -12, 5, -38, wallMat); // North
+      addWall(0.6, 10, 22, -22, 5, -27, wallMat); // West
+      addWall(0.6, 10, 22, -2, 5, -27, wallMat);  // East
+
+      // Center Floating Orbital Sculpture
+      orbitalGroup = new THREE.Group();
+      orbitalGroup.position.set(-12, 3.6, -27);
+      const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.85, 0), brassMat);
+      orbitalGroup.add(core);
+      [1.5, 2.0, 2.5].forEach((r, idx) => {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.035, 12, 48), brassMat);
+        ring.rotation.set(idx * 0.9, idx * 0.6, 0);
+        orbitalGroup.add(ring);
+      });
+      scene.add(orbitalGroup);
+
+      // 4 Poem Frames on West & East Walls
+      const poemPlacements = [
+        { pos: [-21.6, 3.4, -22.5], rotY: Math.PI / 2 },
+        { pos: [-21.6, 3.4, -31.5], rotY: Math.PI / 2 },
+        { pos: [-2.4, 3.4, -22.5], rotY: -Math.PI / 2 },
+        { pos: [-2.4, 3.4, -31.5], rotY: -Math.PI / 2 }
+      ];
+      ROOM1_POEMS.forEach((poem, i) => {
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(3.4, 4.4, 0.12), brassMat);
+        frame.position.set(...poemPlacements[i].pos);
+        frame.rotation.y = poemPlacements[i].rotY;
+        scene.add(frame);
+
+        const art = new THREE.Mesh(
+          new THREE.PlaneGeometry(3.1, 4.1),
+          new THREE.MeshBasicMaterial({ map: createPoemCanvasTexture(poem) })
+        );
+        art.position.set(0, 0, 0.08);
+        frame.add(art);
+        registerInteractive(art, {
+          prompt: `Click to Read: ${poem.discipline} — "${poem.title}"`,
+          onClick: () => openPoemModal(poem)
+        });
+      });
+
+      // 1 Centered Mathematical Form Frame on North Wall
+      const mathLoader = new THREE.TextureLoader();
+      [-12].forEach((mx, idx) => {
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(5.6, 4.2, 0.14), brassMat);
+        frame.position.set(mx, 3.6, -37.6);
+        scene.add(frame);
+
+        const canvasMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(5.2, 3.8),
+          new THREE.MeshBasicMaterial({ map: mathLoader.load('./Maths.jpeg') })
+        );
+
+        canvasMesh.position.set(0, 0, 0.09);
+        frame.add(canvasMesh);
+        mathFrameMeshes.push(canvasMesh);
+
+        registerInteractive(canvasMesh, {
+          prompt: `Click to Inspect or Upload Mathematical Form Photo #${idx + 1}`,
+          onClick: () => openMathUploadModal(canvasMesh, idx + 1)
+        });
+      });
+
+      const r1Light = new THREE.PointLight(0x818cf8, 1.8, 30);
+      r1Light.position.set(-12, 8.5, -27);
+      scene.add(r1Light);
+    }
+
+    // --- D. ROOM 2: GALLERY OF SKETCH & SONG (x: -44 to -22, z: -12 to 12) ---
+    function buildRoom2SketchSong() {
+      const floorMat = new THREE.MeshStandardMaterial({ color: 0x3b2c22, roughness: 0.45 });
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0xeae2d3, roughness: 0.85 });
+      const goldFrame = new THREE.MeshStandardMaterial({ color: 0xc59b27, roughness: 0.35, metalness: 0.75 });
+
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(22, 24), floorMat);
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.set(-33, 0, 0);
+      scene.add(floor);
+
+      const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(22, 24), new THREE.MeshStandardMaterial({ color: 0x26211e }));
+      ceiling.rotation.x = Math.PI / 2;
+      ceiling.position.set(-33, 9.5, 0);
+      scene.add(ceiling);
+
+      addWall(0.6, 9.5, 24, -44, 4.75, 0, wallMat);  // West
+      addWall(22, 9.5, 0.6, -33, 4.75, -12, wallMat); // North
+      addWall(22, 9.5, 0.6, -33, 4.75, 12, wallMat);  // South
+
+      // 1 Centered Framed Sketch Artwork on West Wall
+      const sketchLoader = new THREE.TextureLoader();
+      [0].forEach((sz, idx) => {
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(3.8, 4.8, 0.16), goldFrame);
+        frame.position.set(-43.6, 3.6, sz);
+        frame.rotation.y = Math.PI / 2;
+        scene.add(frame);
+
+        const art = new THREE.Mesh(
+          new THREE.PlaneGeometry(3.4, 4.4),
+          new THREE.MeshBasicMaterial({ map: sketchLoader.load('./her.png') })
+        );
+        art.position.set(0, 0, 0.1);
+        frame.add(art);
+        sketchFrameMeshes.push(art);
+
+        registerInteractive(art, {
+          prompt: `Click to Inspect or Upload Sketch Artwork #${idx + 1}`,
+          onClick: () => openSketchUploadModal(art, idx + 1)
+        });
+      });
+
+      // 3 Song Lyric Plaques on North & South Walls
+      const lyricPos = [
+        { pos: [-37, 3.4, -11.6], rotY: 0 },
+        { pos: [-29, 3.4, -11.6], rotY: 0 },
+        { pos: [-33, 3.4, 11.6], rotY: Math.PI }
+      ];
+      ROOM2_LYRICS.forEach((lyric, i) => {
+        const plaque = new THREE.Mesh(
+          new THREE.PlaneGeometry(5.2, 3.4),
+          new THREE.MeshBasicMaterial({ map: createLyricPlaqueTexture(lyric) })
+        );
+        plaque.position.set(...lyricPos[i].pos);
+        plaque.rotation.y = lyricPos[i].rotY;
+        scene.add(plaque);
+
+        registerInteractive(plaque, {
+          prompt: `Click to Read Song Lyrics: "${lyric.title}"`,
+          onClick: () => openLyricModal(lyric)
+        });
+      });
+
+      const r2Light = new THREE.PointLight(0xffedd5, 1.9, 32);
+      r2Light.position.set(-33, 8.2, 0);
+      scene.add(r2Light);
+    }
+
+    // --- E. ROOM 3: DIGITAL LAB (x: 22 to 44, z: -12 to 12) ---
+    function buildRoom3DigitalLab() {
+      const floorMat = new THREE.MeshStandardMaterial({ color: 0x070b14, roughness: 0.2, metalness: 0.5 });
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0x0c1222, roughness: 0.4, metalness: 0.3 });
+
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(22, 24), floorMat);
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.set(33, 0, 0);
+      scene.add(floor);
+
+      const grid = new THREE.GridHelper(22, 22, 0x00f5d4, 0x1e293b);
+      grid.position.set(33, 0.02, 0);
+      scene.add(grid);
+
+      const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(22, 24), new THREE.MeshBasicMaterial({ color: 0x050811 }));
+      ceiling.rotation.x = Math.PI / 2;
+      ceiling.position.set(33, 9.5, 0);
+      scene.add(ceiling);
+
+      addWall(0.6, 9.5, 24, 44, 4.75, 0, wallMat);
+      addWall(22, 9.5, 0.6, 33, 4.75, -12, wallMat);
+      addWall(22, 9.5, 0.6, 33, 4.75, 12, wallMat);
+
+      // 4 Interactive 3D Terminal Kiosks
+      const terminals = [
+        { pos: [31, 0, -6], rotY: 0.35, title: 'Secret Garden', tag: 'GAME', color: '#00f5d4', action: openGameModal },
+        { pos: [38, 0, -5], rotY: -0.45, title: 'Manchu AI Chat', tag: 'AI', color: '#a855f7', action: openAIModal },
+        { pos: [31, 0, 6], rotY: Math.PI - 0.35, title: 'Web', tag: 'WEBSITE', color: '#38bdf8', action: openWebsiteModal },
+        { pos: [38, 0, 5], rotY: Math.PI + 0.45, title: 'Manchu', tag: 'GAME', color: '#f472b6', action: openSoftwareModal }
+      ];
+
+      terminals.forEach(t => {
+        const kiosk = new THREE.Group();
+        kiosk.position.set(...t.pos);
+        kiosk.rotation.y = t.rotY;
+
+        const base = new THREE.Mesh(
+          new THREE.BoxGeometry(2.2, 1.3, 1.2),
+          new THREE.MeshStandardMaterial({ color: 0x141b2d, metalness: 0.7, roughness: 0.3 })
+        );
+        base.position.y = 0.65;
+        kiosk.add(base);
+
+        const screen = new THREE.Mesh(
+          new THREE.PlaneGeometry(2.4, 1.8),
+          new THREE.MeshBasicMaterial({ map: createTerminalScreenTexture(t.title, t.tag, t.color) })
+        );
+        screen.position.set(0, 2.35, 0.15);
+        kiosk.add(screen);
+
+        registerInteractive(screen, {
+          prompt: `Click to Launch ${t.tag}: ${t.title}`,
+          onClick: t.action
+        });
+
+        scene.add(kiosk);
+      });
+
+      const r3Light = new THREE.PointLight(0x2dd4bf, 1.6, 32);
+      r3Light.position.set(33, 8, 0);
+      scene.add(r3Light);
+    }
+
+    // --- F. ROOM 4: THE LIVING BOOK LIBRARY (x: 2 to 22, z: -38 to -16) ---
+    function buildRoom4Library() {
+      const woodFloor = new THREE.MeshStandardMaterial({ color: 0x2c1b12, roughness: 0.45 });
+      const mahogany = new THREE.MeshStandardMaterial({ color: 0x3b1f14, roughness: 0.6 });
+      const brass = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.3, metalness: 0.85 });
+
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 22), woodFloor);
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.set(12, 0, -27);
+      scene.add(floor);
+
+      const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(20, 22), new THREE.MeshStandardMaterial({ color: 0x1c110c }));
+      ceiling.rotation.x = Math.PI / 2;
+      ceiling.position.set(12, 10, -27);
+      scene.add(ceiling);
+
+      addWall(20, 10, 0.6, 12, 5, -38, mahogany);
+      addWall(0.6, 10, 22, 2, 5, -27, mahogany);
+      addWall(0.6, 10, 22, 22, 5, -27, mahogany);
+
+      // Bookshelves along West, North, East walls
+      const spineColors = [0x7c2d12, 0x1e3a8a, 0x14532d, 0x581c87, 0x92400e, 0x881337];
+      for (let i = 0; i < 6; i++) {
+        const bx = 5 + i * 2.8;
+        const shelf = new THREE.Mesh(new THREE.BoxGeometry(2.4, 7, 0.7), mahogany);
+        shelf.position.set(bx, 3.5, -37.2);
+        scene.add(shelf);
+        for (let row = 0; row < 4; row++) {
+          const bookRow = new THREE.Mesh(
+            new THREE.BoxGeometry(2.1, 0.85, 0.55),
+            new THREE.MeshStandardMaterial({ color: spineColors[(i + row) % spineColors.length], roughness: 0.7 })
+          );
+          bookRow.position.set(bx, 1.4 + row * 1.55, -37.05);
+          scene.add(bookRow);
+        }
+      }
+
+      // Glowing Central Pedestal + 3D Hardcover Book
+      const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.35, 1.35, 24), mahogany);
+      pedestal.position.set(12, 0.675, -27);
+      scene.add(pedestal);
+
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.05, 12, 32), brass);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(12, 1.36, -27);
+      scene.add(ring);
+
+      floatingBookMesh = new THREE.Group();
+      floatingBookMesh.position.set(12, 2.2, -27);
+
+      const cover = new THREE.Mesh(
+        new THREE.BoxGeometry(1.25, 0.22, 1.65),
+        new THREE.MeshStandardMaterial({ color: 0x5b1926, roughness: 0.4, metalness: 0.2 })
+      );
+      const pages = new THREE.Mesh(
+        new THREE.BoxGeometry(1.18, 0.16, 1.58),
+        new THREE.MeshStandardMaterial({ color: 0xf6eedc, roughness: 0.9 })
+      );
+      const clasp = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.24, 0.35), brass);
+      clasp.position.x = 0.6;
+      floatingBookMesh.add(cover, pages, clasp);
+      scene.add(floatingBookMesh);
+
+      registerInteractive(cover, {
+        prompt: 'Click to Open The Living Book (Interactive Flipbook + PDF Upload)',
+        onClick: openFlipbook
+      });
+
+      const r4Light = new THREE.PointLight(0xffcf77, 2.1, 30);
+      r4Light.position.set(12, 7.5, -27);
+      scene.add(r4Light);
+    }
+
+    // --- G. FLOATING GOLD DUST PARTICLES ---
+    function buildFloatingParticles() {
+      const count = 450;
+      const geo = new THREE.BufferGeometry();
+      const pos = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        pos[i * 3] = (Math.random() - 0.5) * 80;
+        pos[i * 3 + 1] = Math.random() * 11 + 0.5;
+        pos[i * 3 + 2] = (Math.random() - 0.5) * 75;
+      }
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const mat = new THREE.PointsMaterial({
+        color: 0xfde68a, size: 0.12, transparent: true, opacity: 0.65
+      });
+      floatingParticles = new THREE.Points(geo, mat);
+      scene.add(floatingParticles);
+    }
+
+    // ---------------------------------------------------------
+    // 4. CONTROLS, RAYCASTING & NAVIGATION
+    // ---------------------------------------------------------
+    const raycaster = new THREE.Raycaster();
+    const mouseNDC = new THREE.Vector2();
+
+    function teleportTo(key) {
+      const target = ROOM_TELEPORTS[key];
+      if (!target) return;
+      if (key !== 'entrance' && !doorsOpen) doorsOpen = true;
+      player.pos.set(...target.pos);
+      player.yaw = target.yaw;
+      player.pitch = 0.02;
+      updateRoomHUD(key, target.name);
+      showToast(`Entered ${target.name}`);
+    }
+
+    function updateRoomHUD(activeKey, label) {
+      document.getElementById('hud-room-name').textContent = label;
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isActive = btn.dataset.nav === activeKey;
+        btn.classList.toggle('bg-amber-500/20', isActive);
+        btn.classList.toggle('text-amber-200', isActive);
+        btn.classList.toggle('text-slate-300', !isActive);
+      });
+    }
+
+    function detectCurrentRoom() {
+      const { x, z } = player.pos;
+      if (z > 16.5) updateRoomHUD('entrance', 'Grand Entrance');
+      else if (z < -16.5 && x < 0) updateRoomHUD('room1', 'Room 1: Hall of Axioms & Verse');
+      else if (z < -16.5 && x >= 0) updateRoomHUD('room4', 'Room 4: The Living Book Library');
+      else if (x < -22.5) updateRoomHUD('room2', 'Room 2: Gallery of Sketch & Song');
+      else if (x > 22.5) updateRoomHUD('room3', 'Room 3: Digital Lab');
+      else updateRoomHUD('atrium', 'Central Atrium');
+    }
+
+    function setupEventListeners() {
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // Keyboard movement
+      window.addEventListener('keydown', e => {
+        if (isModalOpen()) {
+          if (e.key === 'Escape') { closeModal(); closeFlipbook(); }
+          if (!document.getElementById('flipbook-backdrop').classList.contains('hidden')) {
+            if (e.key === 'ArrowRight') turnBookPage(1);
+            if (e.key === 'ArrowLeft') turnBookPage(-1);
+          }
+          return;
+        }
+        const k = e.key.toLowerCase();
+        if (k === 'w' || e.key === 'ArrowUp') keys.forward = true;
+        if (k === 's' || e.key === 'ArrowDown') keys.backward = true;
+        if (k === 'a' || e.key === 'ArrowLeft') keys.left = true;
+        if (k === 'd' || e.key === 'ArrowRight') keys.right = true;
+        if (k === 'e' && player.pos.z > 12 && player.pos.z < 26) toggleGrandDoors();
+      });
+
+      window.addEventListener('keyup', e => {
+        const k = e.key.toLowerCase();
+        if (k === 'w' || e.key === 'ArrowUp') keys.forward = false;
+        if (k === 's' || e.key === 'ArrowDown') keys.backward = false;
+        if (k === 'a' || e.key === 'ArrowLeft') keys.left = false;
+        if (k === 'd' || e.key === 'ArrowRight') keys.right = false;
+      });
+
+      // Touch movement buttons
+      document.querySelectorAll('.touch-move-btn').forEach(btn => {
+        const dir = btn.dataset.move;
+        btn.addEventListener('touchstart', e => { e.preventDefault(); keys[dir] = true; });
+        btn.addEventListener('touchend', e => { e.preventDefault(); keys[dir] = false; });
+      });
+
+      // Mouse drag-to-look & click-to-interact
+      const dom = renderer.domElement;
+      dom.addEventListener('mousedown', e => {
+        isDragging = true; dragMoved = false;
+        lastMouseX = e.clientX; lastMouseY = e.clientY;
+      });
+      window.addEventListener('mouseup', () => { isDragging = false; });
+      window.addEventListener('mousemove', e => {
+        if (isModalOpen()) return;
+        if (isPointerLocked) {
+          player.yaw -= e.movementX * 0.0022;
+          player.pitch = Math.max(-1.1, Math.min(1.1, player.pitch - e.movementY * 0.0022));
+          mouseNDC.set(0, 0);
+        } else {
+          mouseNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+          mouseNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+          if (isDragging) {
+            const dx = e.clientX - lastMouseX;
+            const dy = e.clientY - lastMouseY;
+            if (Math.abs(dx) > 2 || Math.abs(dy) > 2) dragMoved = true;
+            player.yaw -= dx * 0.004;
+            player.pitch = Math.max(-1.1, Math.min(1.1, player.pitch - dy * 0.004));
+            lastMouseX = e.clientX; lastMouseY = e.clientY;
+          }
+        }
+        updateHoverRaycast();
+      });
+
+      dom.addEventListener('click', () => {
+        if (dragMoved || isModalOpen()) return;
+        updateHoverRaycast();
+        if (hoveredObject && hoveredObject.userData.onClick) {
+          if (isPointerLocked) document.exitPointerLock();
+          hoveredObject.userData.onClick();
+        }
+      });
+
+      // Touch drag to look
+      dom.addEventListener('touchstart', e => {
+        if (e.touches.length === 1) {
+          isDragging = true; dragMoved = false;
+          lastMouseX = e.touches[0].clientX; lastMouseY = e.touches[0].clientY;
+        }
+      });
+      dom.addEventListener('touchmove', e => {
+        if (isDragging && e.touches.length === 1) {
+          const dx = e.touches[0].clientX - lastMouseX;
+          const dy = e.touches[0].clientY - lastMouseY;
+          if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragMoved = true;
+          player.yaw -= dx * 0.005;
+          player.pitch = Math.max(-1.0, Math.min(1.0, player.pitch - dy * 0.005));
+          lastMouseX = e.touches[0].clientX; lastMouseY = e.touches[0].clientY;
+        }
+      });
+      dom.addEventListener('touchend', () => { isDragging = false; });
+
+      // Pointer Lock toggle
+      document.getElementById('btn-pointer-lock').addEventListener('click', () => {
+        if (!isPointerLocked) renderer.domElement.requestPointerLock?.();
+        else document.exitPointerLock?.();
+      });
+      document.addEventListener('pointerlockchange', () => {
+        isPointerLocked = document.pointerLockElement === renderer.domElement;
+        document.getElementById('crosshair').style.display = isPointerLocked ? 'block' : 'none';
+      });
+
+      // Guide button
+      document.getElementById('btn-help').addEventListener('click', openGuideModal);
+
+      // File upload handlers
+      document.getElementById('upload-math-input').addEventListener('change', e => handleImageUpload(e, 'Mathematical Form'));
+      document.getElementById('upload-sketch-input').addEventListener('change', e => handleImageUpload(e, 'Sketch Artwork'));
+      document.getElementById('upload-pdf-input').addEventListener('change', handlePDFUpload);
+    }
+
+    function updateHoverRaycast() {
+      raycaster.setFromCamera(mouseNDC, camera);
+      const hits = raycaster.intersectObjects(interactiveObjects, false);
+      const promptEl = document.getElementById('interact-prompt');
+      const promptText = document.getElementById('interact-prompt-text');
+
+      if (hits.length > 0 && hits[0].distance < 26) {
+        hoveredObject = hits[0].object;
+        promptText.textContent = hoveredObject.userData.prompt || 'Click to Interact';
+        promptEl.classList.remove('opacity-0');
+        promptEl.classList.add('opacity-100');
+      } else {
+        hoveredObject = null;
+        promptEl.classList.remove('opacity-100');
+        promptEl.classList.add('opacity-0');
+      }
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.getElapsedTime();
+
+      // Animate Grand Doors
+      const targetDoor = doorsOpen ? 1 : 0;
+      doorProgress += (targetDoor - doorProgress) * Math.min(1, dt * 3.5);
+      if (leftDoorPivot && rightDoorPivot) {
+        leftDoorPivot.rotation.y = -doorProgress * 1.75;
+        rightDoorPivot.rotation.y = doorProgress * 1.75;
+      }
+
+      // Animate Room 1 Orbital Sculpture & Room 4 Book & Particles
+      if (orbitalGroup) {
+        orbitalGroup.rotation.y = t * 0.35;
+        orbitalGroup.position.y = 3.6 + Math.sin(t * 1.4) * 0.2;
+      }
+      if (floatingBookMesh) {
+        floatingBookMesh.rotation.y = t * 0.45;
+        floatingBookMesh.position.y = 2.15 + Math.sin(t * 1.8) * 0.1;
+      }
+      if (floatingParticles) {
+        floatingParticles.rotation.y = t * 0.02;
+      }
+
+      // Player Movement
+      if (!isModalOpen()) {
+        const forward = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+        const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+        const move = new THREE.Vector3();
+        if (keys.forward) move.add(forward);
+        if (keys.backward) move.sub(forward);
+        if (keys.right) move.add(right);
+        if (keys.left) move.sub(right);
+        if (move.lengthSq() > 0) {
+          move.normalize().multiplyScalar(player.speed * dt);
+          const nextX = player.pos.x + move.x;
+          const nextZ = player.pos.z + move.z;
+          // Keep inside museum bounds & respect closed entrance doors
+          const blockedByDoor = !doorsOpen && player.pos.z > 16.5 && nextZ < 17.5;
+          if (!blockedByDoor && Math.abs(nextX) < 42.5 && nextZ > -36.5 && nextZ < 38.5) {
+            player.pos.x = nextX;
+            player.pos.z = nextZ;
+            detectCurrentRoom();
+          }
+        }
+      }
+
+      camera.position.copy(player.pos);
+      camera.rotation.order = 'YXZ';
+      camera.rotation.y = player.yaw;
+      camera.rotation.x = player.pitch;
+
+      renderer.render(scene, camera);
+    }
+
+    // ---------------------------------------------------------
+    // 5. MODALS & INTERACTIVE EXHIBITS
+    // ---------------------------------------------------------
+    function isModalOpen() {
+      return !document.getElementById('modal-backdrop').classList.contains('hidden') ||
+             !document.getElementById('flipbook-backdrop').classList.contains('hidden');
+    }
+
+    function openModal(subtitle, title, html) {
+      document.getElementById('modal-subtitle').textContent = subtitle;
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').innerHTML = html;
+      const bd = document.getElementById('modal-backdrop');
+      bd.classList.remove('hidden');
+      bd.classList.add('flex');
+    }
+
+    function closeModal() {
+      if (activeGameLoopId) { cancelAnimationFrame(activeGameLoopId); activeGameLoopId = null; }
+      const bd = document.getElementById('modal-backdrop');
+      bd.classList.add('hidden');
+      bd.classList.remove('flex');
+    }
+
+    function openGuideModal() {
+      openModal('Museum Guide', 'Welcome to The Eternal Muse', `
+        <div class="space-y-4 text-sm text-slate-200 leading-relaxed">
+          <p>Explore a 3D digital museum dedicated to her across four distinct architectural wings:</p>
+          <ul class="list-disc pl-5 space-y-1.5 text-slate-300">
+            <li><strong class="text-amber-300">Grand Entrance &amp; Atrium:</strong> Click the giant marble-and-gold doors (or press <kbd class="px-1.5 py-0.5 bg-white/10 rounded">E</kbd>) to enter the Central Atrium.</li>
+            <li><strong class="text-indigo-300">Room 1 — Axioms &amp; Verse:</strong> Read poems in Psychology, Philosophy, Physics, and Mathematics, and upload your own <em>Mathematical Form</em> photos onto the 3D wall frames.</li>
+            <li><strong class="text-rose-300">Room 2 — Sketch &amp; Song:</strong> Inspect framed sketches (or upload your own artwork) and read illuminated song lyric plaques.</li>
+            <li><strong class="text-teal-300">Room 3 — Digital Lab:</strong> Use 4 live interactive terminals — a playable Game, an AI Chatbot, a Tribute Website viewer, and a Creative ASCII/Cipher Software tool.</li>
+            <li><strong class="text-amber-300">Room 4 — Living Book Library:</strong> Click the floating 3D hardcover book to flip real pages, or upload any local PDF file to read it as a 3D flipbook.</li>
+          </ul>
+          <p class="text-xs text-slate-400 pt-2">Controls: WASD / Arrow Keys to walk &bull; Click &amp; drag to look &bull; Use the bottom bar to jump directly to any room.</p>
+        </div>
+      `);
+    }
+
+    function openPoemModal(poem) {
+      openModal(`Room 1 • ${poem.discipline}`, poem.title, `
+        <div class="py-4 px-2 sm:px-6 text-center">
+          <div class="font-serif-art italic text-lg sm:text-xl leading-loose text-amber-50 whitespace-pre-line">${poem.body}</div>
+        </div>
+      `);
+    }
+
+    function openLyricModal(lyric) {
+      openModal('Room 2 • Song Lyrics', lyric.title, `
+        <div class="py-3 px-2 sm:px-6 text-center">
+          <div class="text-xs uppercase tracking-widest text-rose-300 mb-4">${lyric.subtitle}</div>
+          <div class="font-serif-art italic text-base sm:text-lg leading-relaxed text-amber-50 whitespace-pre-line">${lyric.body}</div>
+        </div>
+      `);
+    }
+
+    function openMathUploadModal(mesh, num) {
+      activeUploadTargetMesh = mesh;
+      openModal('Room 1 • Mathematical Form', `Illuminated Frame #${num}`, `
+        <div class="space-y-4 text-center">
+          <p class="text-sm text-slate-300">Upload any mathematical equation, diagram, or photo from your device to mount it directly onto this 3D museum wall frame.</p>
+          <button onclick="document.getElementById('upload-math-input').click()" class="px-5 py-2.5 rounded-xl bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400/50 text-amber-100 font-medium text-sm transition">
+            Upload Math Photo
+          </button>
+        </div>
+      `);
+    }
+
+    function openSketchUploadModal(mesh, num) {
+      activeUploadTargetMesh = mesh;
+      openModal('Room 2 • Sketch Gallery', `Framed Sketch #${num}`, `
+        <div class="space-y-4 text-center">
+          <p class="text-sm text-slate-300">Replace this framed gallery piece with your own sketch or artwork from your device. It will immediately update as a live 3D texture on the gallery wall.</p>
+          <button onclick="document.getElementById('upload-sketch-input').click()" class="px-5 py-2.5 rounded-xl bg-rose-500/25 hover:bg-rose-500/40 border border-rose-400/50 text-rose-100 font-medium text-sm transition">
+            Upload Sketch Image
+          </button>
+        </div>
+      `);
+    }
+
+    function handleImageUpload(event, label) {
+      const file = event.target.files[0];
+      if (!file || !activeUploadTargetMesh) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          const tex = new THREE.Texture(img);
+          tex.needsUpdate = true;
+          activeUploadTargetMesh.material.map = tex;
+          activeUploadTargetMesh.material.needsUpdate = true;
+          closeModal();
+          showToast(`${label} mounted onto the 3D museum wall!`);
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    }
+
+    // --- ROOM 3 TERMINAL A: PLAYABLE MINI-GAME ---
+    function openGameModal() {
+      openModal('Room 3 • Game Terminal', 'Constellation Catcher', `
+        <div class="flex flex-col items-center gap-3">
+          <div class="w-full flex justify-between items-center text-xs font-mono-tech text-teal-300">
+            <span>Move mouse/touch to catch falling stars</span>
+            <span>Score: <strong id="game-score" class="text-amber-300 text-sm">0</strong></span>
+          </div>
+          <canvas id="star-game-canvas" width="600" height="340" class="w-full max-w-[600px] rounded-2xl border border-teal-400/30 bg-[#050814] cursor-none"></canvas>
+        </div>
+      `);
+
+      const canvas = document.getElementById('star-game-canvas');
+      const ctx = canvas.getContext('2d');
+      let paddleX = 300, score = 0;
+      const stars = Array.from({ length: 6 }, () => ({
+        x: Math.random() * 560 + 20, y: Math.random() * -300,
+        speed: 1.8 + Math.random() * 2.2, r: 5 + Math.random() * 4
+      }));
+
+      const moveHandler = clientX => {
+        const rect = canvas.getBoundingClientRect();
+        paddleX = ((clientX - rect.left) / rect.width) * canvas.width;
+      };
+      canvas.addEventListener('mousemove', e => moveHandler(e.clientX));
+      canvas.addEventListener('touchmove', e => { e.preventDefault(); moveHandler(e.touches[0].clientX); });
+
+      function loop() {
+        ctx.fillStyle = 'rgba(5, 8, 20, 0.35)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Draw luminous catcher arc
+        ctx.fillStyle = '#00f5d4';
+        ctx.shadowColor = '#00f5d4'; ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.roundRect(paddleX - 48, canvas.height - 26, 96, 10, 6);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        stars.forEach(s => {
+          s.y += s.speed;
+          ctx.fillStyle = '#fbbf24';
+          ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+
+          if (s.y > canvas.height - 32 && s.y < canvas.height - 10 && Math.abs(s.x - paddleX) < 54) {
+            score += 10;
+            document.getElementById('game-score').textContent = score;
+            s.y = -20; s.x = Math.random() * 560 + 20;
+            s.speed = Math.min(5.5, s.speed + 0.1);
+          } else if (s.y > canvas.height + 10) {
+            s.y = -20; s.x = Math.random() * 560 + 20;
+          }
+        });
+        activeGameLoopId = requestAnimationFrame(loop);
+      }
+      loop();
+    }
+
+    // --- ROOM 3 TERMINAL B: INTERACTIVE AI CHATBOT ---
+    function openAIModal() {
+      openModal('Room 3 • AI Terminal', 'AURA — Museum Muse AI', `
+        <div class="flex flex-col h-[52vh] gap-3">
+          <div id="ai-chat-log" class="flex-1 overflow-y-auto space-y-3 p-3 rounded-2xl bg-black/35 border border-purple-400/20 text-sm">
+            <div class="p-3 rounded-xl bg-purple-500/15 border border-purple-400/25 text-purple-100">
+              <strong>AURA:</strong> Welcome to the Digital Lab. Ask me about her in psychology, philosophy, physics, mathematics, music, or poetry.
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="sendAIMessage('Describe her through physics')" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-purple-500/25 text-xs text-purple-200 border border-white/10">Physics</button>
+            <button onclick="sendAIMessage('What is her philosophy?')" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-purple-500/25 text-xs text-purple-200 border border-white/10">Philosophy</button>
+            <button onclick="sendAIMessage('Write a 2-line poem')" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-purple-500/25 text-xs text-purple-200 border border-white/10">Short Poem</button>
+          </div>
+          <div class="flex gap-2">
+            <input id="ai-input" type="text" placeholder="Ask AURA anything..." class="flex-1 px-4 py-2.5 rounded-xl bg-white/5 border border-white/15 text-sm text-white focus:outline-none focus:border-purple-400" onkeydown="if(event.key==='Enter') sendAIMessage()" />
+            <button onclick="sendAIMessage()" class="px-4 py-2.5 rounded-xl bg-purple-500/30 hover:bg-purple-500/50 border border-purple-400/40 text-sm font-medium text-purple-100">Send</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function sendAIMessage(preset) {
+      const input = document.getElementById('ai-input');
+      const text = (preset || input.value).trim();
+      if (!text) return;
+      if (!preset) input.value = '';
+      const log = document.getElementById('ai-chat-log');
+      log.innerHTML += `<div class="p-3 rounded-xl bg-white/10 text-right text-slate-100">${text}</div>`;
+
+      const lower = text.toLowerCase();
+      let reply = 'She is the quiet symmetry connecting every room of this museum—where logic, art, code, and story converge.';
+      if (lower.includes('physic')) reply = 'In physics, she is like gentle gravity and quantum entanglement: unseen, yet bending the trajectory of every moment toward light.';
+      else if (lower.includes('philosoph')) reply = 'In philosophy, she embodies eudaimonia and unconcealment—a presence that makes truth feel luminous rather than abstract.';
+      else if (lower.includes('psych')) reply = 'In psychology, she represents secure resonance: a calm anchor that turns cognitive noise into clarity and wonder.';
+      else if (lower.includes('math')) reply = 'In mathematics, she is the golden ratio φ and Euler’s identity—proof that the deepest truths are also the most beautiful.';
+      else if (lower.includes('poem')) reply = '"In axioms of starlight and sketches of gold, / She is the finest story ever told."';
+
+      setTimeout(() => {
+        log.innerHTML += `<div class="p-3 rounded-xl bg-purple-500/15 border border-purple-400/25 text-purple-100"><strong>AURA:</strong> ${reply}</div>`;
+        log.scrollTop = log.scrollHeight;
+      }, 260);
+    }
+
+    // --- ROOM 3 TERMINAL C: WEBSITE SHOWCASE ---
+    function openWebsiteModal() {
+      openModal('Room 3 • Website Terminal', 'Interactive Tribute Web Showcase', `
+        <div class="space-y-3">
+          <div class="flex gap-2">
+            <input id="web-url-input" type="text" placeholder="Optional: Enter https://... URL to preview" class="flex-1 px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-xs text-white" />
+            <button onclick="loadCustomWebsite()" class="px-3.5 py-2 rounded-xl bg-sky-500/25 hover:bg-sky-500/40 border border-sky-400/40 text-xs text-sky-100">Load URL</button>
+          </div>
+          <div id="web-preview-box" class="rounded-2xl border border-sky-400/30 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-6 text-center space-y-3 min-h-[260px] flex flex-col justify-center">
+            <div class="text-xs uppercase tracking-[0.25em] text-sky-300">Live Tribute Page</div>
+            <h3 class="font-display text-2xl text-amber-100">A Digital Constellation for Her</h3>
+            <p class="text-sm text-slate-300 max-w-md mx-auto">Built with light, geometry, and verse—this interactive showcase celebrates her presence across art, science, and software.</p>
+            <div class="flex justify-center gap-2 pt-2">
+              <span class="px-3 py-1 rounded-full bg-white/10 text-xs text-amber-200">Poetry</span>
+              <span class="px-3 py-1 rounded-full bg-white/10 text-xs text-sky-200">Physics</span>
+              <span class="px-3 py-1 rounded-full bg-white/10 text-xs text-rose-200">Art</span>
+            </div>
+          </div>
+        </div>
+      `);
+    }
+
+    function loadCustomWebsite() {
+      const url = document.getElementById('web-url-input').value.trim();
+      if (!url.startsWith('http')) { showToast('Please enter a valid http:// or https:// URL'); return; }
+      document.getElementById('web-preview-box').innerHTML = `<iframe src="${url}" class="w-full h-[300px] rounded-xl bg-white" sandbox="allow-scripts allow-same-origin"></iframe>`;
+    }
+
+    // --- ROOM 3 TERMINAL D: CREATIVE SOFTWARE TOOL ---
+    function openSoftwareModal() {
+      openModal('Room 3 • Software Terminal', 'Poetic Cipher & ASCII Studio', `
+        <div class="space-y-4">
+          <p class="text-xs text-slate-300">Type any dedication or message to transform it into a stylized ASCII banner or golden cipher.</p>
+          <input id="soft-input" type="text" value="THE ETERNAL MUSE" oninput="updateSoftwareOutput()" class="w-full px-4 py-2.5 rounded-xl bg-white/5 border border-pink-400/30 text-sm text-white font-mono-tech" />
+          <pre id="soft-output" class="p-4 rounded-2xl bg-black/50 border border-pink-400/20 text-pink-200 font-mono-tech text-xs overflow-x-auto leading-relaxed"></pre>
+          <button onclick="copySoftwareOutput()" class="px-4 py-2 rounded-xl bg-pink-500/25 hover:bg-pink-500/40 border border-pink-400/40 text-xs text-pink-100">Copy Output</button>
+        </div>
+      `);
+      updateSoftwareOutput();
+    }
+
+    function updateSoftwareOutput() {
+      const val = document.getElementById('soft-input').value || 'MUSE';
+      const cipher = val.split('').map(c => c.charCodeAt(0).toString(16).toUpperCase()).join(' ');
+      const border = '═'.repeat(val.length + 6);
+      document.getElementById('soft-output').textContent =
+        `╔${border}╗\n║   ${val.toUpperCase()}   ║\n╚${border}╝\n\nHEX CIPHER:\n${cipher}`;
+    }
+
+    function copySoftwareOutput() {
+      const ta = document.createElement('textarea');
+      ta.value = document.getElementById('soft-output').textContent;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('Copied to clipboard!');
+    }
+
+    // ---------------------------------------------------------
+    // 6. ROOM 4: INTERACTIVE FLIPBOOK + PDF.JS READER
+    // ---------------------------------------------------------
+    let bookMode = 'sample'; // 'sample' or 'pdf'
+    let pdfDoc = null;
+    let currentSpreadIndex = 0; // 0 => pages 1 & 2
+
+    const SAMPLE_BOOK_PAGES = [
+      { title: 'Chapter I', subtitle: 'Prologue in Gold', body: 'Every museum is an act of memory—a quiet architecture built to hold what time would otherwise scatter. Inside these four wings, her story is told not in one language, but in four: the rigor of equations, the warmth of graphite and song, the pulse of living code, and the turning of real pages.' },
+      { title: 'Chapter II', subtitle: 'Axioms of Light', body: 'In the Hall of Axioms & Verse, philosophy meets physics. She is the constant that stabilizes the equation, the gentle gravity around which ordinary days align into constellations.' },
+      { title: 'Chapter III', subtitle: 'Graphite & Melody', body: 'In the Gallery of Sketch & Song, every pencil stroke and lyric plaque captures a fleeting cadence—a laugh in winter air, a quiet glance, a melody that refuses to fade.' },
+      { title: 'Chapter IV', subtitle: 'Living Code', body: 'In the Digital Lab, devotion becomes interactive. Games, conversational AI, websites, and creative software invite every visitor not merely to observe, but to participate.' },
+      { title: 'Chapter V', subtitle: 'The Bound Volume', body: 'And here in the Library, you hold the Living Book. Upload any PDF from your device using the button above to experience your own manuscript rendered onto these textured pages.' },
+      { title: 'Epilogue', subtitle: 'Finis', body: 'Thank you for walking through The Eternal Muse. May every room remind you that beauty is both an art and an exact science.' }
+    ];
+
+    function openFlipbook() {
+      const bd = document.getElementById('flipbook-backdrop');
+      bd.classList.remove('hidden');
+      bd.classList.add('flex');
+      renderBookSpread();
+    }
+
+    function closeFlipbook() {
+      const bd = document.getElementById('flipbook-backdrop');
+      bd.classList.add('hidden');
+      bd.classList.remove('flex');
+    }
+
+    function turnBookPage(dir) {
+      const totalPages = bookMode === 'pdf' && pdfDoc ? pdfDoc.numPages : SAMPLE_BOOK_PAGES.length;
+      const maxSpread = Math.ceil(totalPages / 2) - 1;
+      const next = currentSpreadIndex + dir;
+      if (next < 0 || next > maxSpread) return;
+      currentSpreadIndex = next;
+
+      const rightPage = document.getElementById('book-page-right');
+      rightPage.classList.remove('page-flip-next', 'page-flip-prev');
+      void rightPage.offsetWidth;
+      rightPage.classList.add(dir > 0 ? 'page-flip-next' : 'page-flip-prev');
+      renderBookSpread();
+    }
+
+    async function renderBookSpread() {
+      const leftEl = document.getElementById('book-page-left');
+      const rightEl = document.getElementById('book-page-right');
+      const indicator = document.getElementById('book-page-indicator');
+
+      const p1 = currentSpreadIndex * 2 + 1;
+      const p2 = p1 + 1;
+
+      if (bookMode === 'sample') {
+        const total = SAMPLE_BOOK_PAGES.length;
+        indicator.textContent = `Pages ${p1} - ${Math.min(p2, total)} of ${total}`;
+        leftEl.innerHTML = formatSamplePage(SAMPLE_BOOK_PAGES[p1 - 1], p1);
+        rightEl.innerHTML = p2 <= total ? formatSamplePage(SAMPLE_BOOK_PAGES[p2 - 1], p2) : '<div class="m-auto italic text-stone-400">End of Volume</div>';
+      } else if (pdfDoc) {
+        const total = pdfDoc.numPages;
+        indicator.textContent = `PDF Pages ${p1} - ${Math.min(p2, total)} of ${total}`;
+        await renderPDFPageToElement(p1, leftEl);
+        if (p2 <= total) await renderPDFPageToElement(p2, rightEl);
+        else rightEl.innerHTML = '<div class="m-auto italic text-stone-400">End of PDF</div>';
+      }
+    }
+
+    function formatSamplePage(page, num) {
+      if (!page) return '';
+      return `
+        <div>
+          <div class="text-[11px] uppercase tracking-[0.22em] text-amber-800/70 mb-1">${page.title}</div>
+          <h3 class="font-display text-xl font-bold text-stone-900 mb-4 border-b border-stone-300 pb-2">${page.subtitle}</h3>
+          <p class="font-serif-art text-sm sm:text-base leading-relaxed text-stone-800">${page.body}</p>
+        </div>
+        <div class="text-center text-xs font-serif-art text-stone-500">— ${num} —</div>
+      `;
+    }
+
+    async function renderPDFPageToElement(pageNum, container) {
+      container.innerHTML = '<div class="m-auto text-xs text-stone-500">Rendering page...</div>';
+      try {
+        const page = await pdfDoc.getPage(pageNum);
+        const viewport = page.getViewport({ scale: 1.2 });
+        const canvas = document.createElement('canvas');
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        canvas.className = 'w-full h-full object-contain';
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+        container.innerHTML = '';
+        container.appendChild(canvas);
+      } catch (err) {
+        container.innerHTML = '<div class="m-auto text-xs text-red-700">Could not render page.</div>';
+      }
+    }
+
+    async function handlePDFUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        bookMode = 'pdf';
+        currentSpreadIndex = 0;
+        document.getElementById('book-header-title').textContent = file.name;
+        renderBookSpread();
+        showToast(`Loaded "${file.name}" (${pdfDoc.numPages} pages)`);
+      } catch (err) {
+        showToast('Error loading PDF file.');
+      }
+      event.target.value = '';
+    }
+     const DEFAULT_PDF_PATH = './Einstein_In_Lip_Gloss.pdf'; // Change to your PDF filename
+
+async function openFlipbook() {
+  const bd = document.getElementById('flipbook-backdrop');
+  bd.classList.remove('hidden');
+  bd.classList.add('flex');
+
+  // Auto-load your permanent PDF the first time the book is opened
+  if (!pdfDoc && DEFAULT_PDF_PATH) {
+    try {
+      pdfDoc = await pdfjsLib.getDocument(DEFAULT_PDF_PATH).promise;
+      bookMode = 'pdf';
+      currentSpreadIndex = 0;
+      document.getElementById('book-header-title').textContent = 'The Living Book';
+    } catch (err) {
+      console.warn('Default PDF not found, falling back to sample pages.', err);
+      bookMode = 'sample';
+    }
+  }
+    
+
+  renderBookSpread();
+}
+function openIframeModal(subtitle, title, filePath) {
+  openModal(subtitle, title, `
+    <div class="w-full h-[72vh] rounded-2xl overflow-hidden border border-white/15 bg-black">
+      <iframe src="${filePath}" class="w-full h-full border-0" allow="autoplay"></iframe>
+    </div>
+  `);
+}
+
+function openGameModal() {
+  openIframeModal('Room 3 • Game Terminal', "Manchu's Secret Garden", './manchu_s_secret_garden.html');
+}
+
+function openAIModal() {
+  openIframeModal('Room 3 • AI Terminal', 'Manchu AI Chat', './manchu-chatbot.html?embed=true');
+}
+
+function openWebsiteModal() {
+  openIframeModal('Room 3 • Website Terminal', 'Birthday Tribute Website', './Website.html');
+}
+
+function openSoftwareModal() {
+  openIframeModal('Room 3 • Game Terminal', "Manchu's Universe", './manchu_s_universe.html');
+}
+
+    // ---------------------------------------------------------
+    // 7. BOOTSTRAP ON WINDOW LOAD
+    // ---------------------------------------------------------
+    window.onload = function () {
+      init3D();
+    };
+  </script>
+</body>
+</html>

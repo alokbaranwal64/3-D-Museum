@@ -1,0 +1,2097 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Manchu's Universe — The INTJ Cosmos</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* =========================================
+           BASE & COSMIC THEME VARIABLES
+           ========================================= */
+        :root {
+            --bg-deep: #050714;
+            --glass-bg: rgba(13, 18, 38, 0.72);
+            --glass-border: rgba(255, 255, 255, 0.14);
+            --glass-highlight: rgba(255, 255, 255, 0.06);
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --accent-gold: #fbbf24;
+            --accent-violet: #a78bfa;
+            --accent-cyan: #22d3ee;
+            --accent-rose: #fb7185;
+            --accent-emerald: #34d399;
+            --danger: #f43f5e;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--bg-deep);
+            color: var(--text-primary);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            user-select: none;
+        }
+
+        h1, h2, h3, .font-display {
+            font-family: 'Space Grotesk', sans-serif;
+        }
+
+        /* =========================================
+           CANVAS LAYER
+           ========================================= */
+        #universeCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            z-index: 1;
+            cursor: default;
+        }
+
+        /* =========================================
+           GLASSMORPHIC TOP HUD
+           ========================================= */
+        .top-hud {
+            position: fixed;
+            top: 14px;
+            left: 16px;
+            right: 16px;
+            z-index: 20;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            pointer-events: none;
+        }
+
+        .hud-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            pointer-events: auto;
+            flex-wrap: wrap;
+        }
+
+        .glass-pill {
+            background: var(--glass-bg);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 8px 14px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), inset 0 1px 0 var(--glass-highlight);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .brand-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .brand-star {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #fef08a, #f59e0b 55%, #7c3aed 100%);
+            box-shadow: 0 0 16px rgba(251, 191, 36, 0.7);
+            flex-shrink: 0;
+        }
+
+        .brand-text h1 {
+            font-size: 1rem;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            background: linear-gradient(90deg, #fef08a, #e9d5ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            line-height: 1.1;
+        }
+
+        .brand-text span {
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+        }
+
+        /* Mode Switcher */
+        .mode-switch {
+            display: flex;
+            background: rgba(5, 8, 22, 0.65);
+            border-radius: 12px;
+            padding: 3px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .mode-btn {
+            border: none;
+            background: transparent;
+            color: var(--text-secondary);
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.8rem;
+            font-weight: 600;
+            padding: 7px 13px;
+            border-radius: 9px;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .mode-btn:hover {
+            color: var(--text-primary);
+        }
+
+        .mode-btn.active {
+            background: linear-gradient(135deg, rgba(167, 139, 250, 0.35), rgba(34, 211, 238, 0.25));
+            color: #ffffff;
+            box-shadow: 0 0 14px rgba(167, 139, 250, 0.35);
+            border: 1px solid rgba(167, 139, 250, 0.4);
+        }
+
+        .mode-btn.arcade-active {
+            background: linear-gradient(135deg, rgba(244, 63, 94, 0.35), rgba(251, 191, 36, 0.25));
+            color: #ffffff;
+            box-shadow: 0 0 14px rgba(244, 63, 94, 0.35);
+            border: 1px solid rgba(251, 113, 133, 0.45);
+        }
+
+        /* Stats Pill */
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            line-height: 1.15;
+        }
+
+        .stat-label {
+            font-size: 0.65rem;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-secondary);
+        }
+
+        .stat-value {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.92rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .stat-value.gold { color: var(--accent-gold); }
+        .stat-value.violet { color: var(--accent-violet); }
+        .stat-value.cyan { color: var(--accent-cyan); }
+
+        .divider-v {
+            width: 1px;
+            height: 24px;
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        /* Icon Buttons */
+        .icon-btn {
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            color: var(--text-primary);
+            width: 38px;
+            height: 38px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: all 0.2s ease;
+        }
+
+        .icon-btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+            transform: translateY(-1px);
+            border-color: rgba(255, 255, 255, 0.28);
+        }
+
+        /* =========================================
+           ARCADE HUD BAR (Visible in Defend Mode)
+           ========================================= */
+        .arcade-hud {
+            position: fixed;
+            top: 76px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 20;
+            display: none;
+            align-items: center;
+            gap: 16px;
+            padding: 10px 20px;
+            border-radius: 18px;
+            background: rgba(15, 18, 40, 0.84);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(251, 113, 133, 0.35);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .arcade-hud.visible {
+            display: flex;
+            animation: slideDown 0.35s ease;
+        }
+
+        .shield-bar-wrap {
+            width: 120px;
+            height: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 999px;
+            overflow: hidden;
+            margin-top: 3px;
+        }
+
+        .shield-bar-fill {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #34d399, #22d3ee);
+            border-radius: 999px;
+            transition: width 0.2s ease, background 0.3s ease;
+        }
+
+        /* =========================================
+           BOTTOM HINT BAR
+           ========================================= */
+        .bottom-hint {
+            position: fixed;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 15;
+            background: rgba(10, 14, 30, 0.72);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 8px 16px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+            pointer-events: none;
+            text-align: center;
+            max-width: 92vw;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .bottom-hint strong {
+            color: var(--accent-gold);
+            font-weight: 600;
+        }
+
+        /* =========================================
+           HOVER TOOLTIP
+           ========================================= */
+        #planetTooltip {
+            position: fixed;
+            z-index: 25;
+            pointer-events: none;
+            background: rgba(10, 15, 34, 0.9);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 12px;
+            padding: 7px 12px;
+            font-size: 0.8rem;
+            color: #fff;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+            opacity: 0;
+            transform: translate(-50%, -125%);
+            transition: opacity 0.15s ease;
+            white-space: nowrap;
+        }
+
+        #planetTooltip.show {
+            opacity: 1;
+        }
+
+        #planetTooltip .tt-sub {
+            font-size: 0.68rem;
+            color: var(--text-secondary);
+            display: block;
+        }
+
+        /* =========================================
+           SLIDE-OVER PLANET PANEL
+           ========================================= */
+        .side-panel {
+            position: fixed;
+            top: 16px;
+            right: 16px;
+            bottom: 16px;
+            width: min(410px, calc(100vw - 32px));
+            z-index: 35;
+            background: rgba(11, 15, 34, 0.88);
+            backdrop-filter: blur(22px);
+            -webkit-backdrop-filter: blur(22px);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 24px;
+            box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transform: translateX(120%);
+            transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .side-panel.open {
+            transform: translateX(0);
+        }
+
+        .panel-header {
+            padding: 20px 22px 16px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .planet-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            padding: 4px 10px;
+            border-radius: 999px;
+            margin-bottom: 6px;
+        }
+
+        .panel-title {
+            font-size: 1.45rem;
+            font-weight: 700;
+            line-height: 1.15;
+        }
+
+        .panel-subtitle {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+
+        .close-btn {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: #fff;
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 1.1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: all 0.2s;
+        }
+
+        .close-btn:hover {
+            background: rgba(255, 255, 255, 0.18);
+        }
+
+        .panel-body {
+            padding: 18px 22px 24px;
+            overflow-y: auto;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .panel-body::-webkit-scrollbar {
+            width: 5px;
+        }
+
+        .panel-body::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 999px;
+        }
+
+        .quote-box {
+            background: linear-gradient(135deg, rgba(167, 139, 250, 0.12), rgba(34, 211, 238, 0.08));
+            border-left: 3px solid var(--accent-violet);
+            padding: 12px 14px;
+            border-radius: 0 14px 14px 0;
+            font-size: 0.88rem;
+            font-style: italic;
+            color: #e2e8f0;
+            line-height: 1.45;
+        }
+
+        .section-label {
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.09em;
+            color: var(--text-secondary);
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .traits-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .trait-chip {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.11);
+            border-radius: 10px;
+            padding: 6px 11px;
+            font-size: 0.8rem;
+            color: #e2e8f0;
+        }
+
+        /* Vibe-Check Challenge Box */
+        .challenge-card {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 18px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .challenge-question {
+            font-size: 0.92rem;
+            font-weight: 500;
+            line-height: 1.45;
+            color: #f8fafc;
+        }
+
+        .choice-btn {
+            width: 100%;
+            text-align: left;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: #f1f5f9;
+            padding: 12px 14px;
+            border-radius: 13px;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.85rem;
+            line-height: 1.35;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .choice-btn:hover:not(:disabled) {
+            background: rgba(167, 139, 250, 0.18);
+            border-color: rgba(167, 139, 250, 0.5);
+            transform: translateY(-1px);
+        }
+
+        .choice-btn.correct {
+            background: rgba(52, 211, 153, 0.2);
+            border-color: #34d399;
+            color: #ecfdf5;
+        }
+
+        .choice-btn.wrong {
+            background: rgba(244, 63, 94, 0.2);
+            border-color: #f43f5e;
+            color: #fff1f2;
+        }
+
+        .feedback-box {
+            padding: 12px 14px;
+            border-radius: 12px;
+            font-size: 0.84rem;
+            line-height: 1.45;
+            display: none;
+        }
+
+        .feedback-box.show {
+            display: block;
+            animation: fadeIn 0.25s ease;
+        }
+
+        .feedback-box.success {
+            background: rgba(52, 211, 153, 0.15);
+            border: 1px solid rgba(52, 211, 153, 0.4);
+            color: #a7f3d0;
+        }
+
+        .feedback-box.error {
+            background: rgba(244, 63, 94, 0.15);
+            border: 1px solid rgba(244, 63, 94, 0.4);
+            color: #fecdd3;
+        }
+
+        /* =========================================
+           CENTER MODAL (CORE BLUEPRINT & ARCADE END)
+           ========================================= */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 40;
+            background: rgba(3, 5, 15, 0.72);
+            backdrop-filter: blur(8px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .modal-backdrop.open {
+            display: flex;
+            animation: fadeIn 0.25s ease;
+        }
+
+        .modal-card {
+            width: min(500px, 100%);
+            max-height: 88vh;
+            overflow-y: auto;
+            background: rgba(13, 18, 40, 0.92);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 26px;
+            padding: 26px;
+            box-shadow: 0 28px 80px rgba(0, 0, 0, 0.75);
+            position: relative;
+        }
+
+        .core-avatar {
+            width: 72px;
+            height: 72px;
+            border-radius: 50%;
+            margin: 0 auto 14px;
+            background: radial-gradient(circle at 35% 35%, #fef08a, #f59e0b 52%, #7c3aed 100%);
+            box-shadow: 0 0 36px rgba(251, 191, 36, 0.65), 0 0 70px rgba(139, 92, 246, 0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8rem;
+        }
+
+        .primary-btn {
+            background: linear-gradient(135deg, #8b5cf6, #06b6d4);
+            color: #fff;
+            border: none;
+            border-radius: 14px;
+            padding: 12px 20px;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.92rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 8px 24px rgba(139, 92, 246, 0.35);
+        }
+
+        .primary-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 28px rgba(139, 92, 246, 0.5);
+        }
+
+        .secondary-btn {
+            background: rgba(255, 255, 255, 0.08);
+            color: #f8fafc;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 14px;
+            padding: 12px 20px;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.92rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .secondary-btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        /* =========================================
+           CELEBRATION TOAST
+           ========================================= */
+        #toastBanner {
+            position: fixed;
+            top: 84px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-20px);
+            z-index: 45;
+            background: linear-gradient(135deg, rgba(251, 191, 36, 0.22), rgba(139, 92, 246, 0.28));
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(251, 191, 36, 0.55);
+            color: #fef3c7;
+            padding: 12px 22px;
+            border-radius: 999px;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.9rem;
+            font-weight: 600;
+            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+            text-align: center;
+        }
+
+        #toastBanner.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes slideDown {
+            from { opacity: 0; transform: translate(-50%, -12px); }
+            to { opacity: 1; transform: translate(-50%, 0); }
+        }
+
+        /* Mobile Adjustments */
+        @media (max-width: 720px) {
+            .top-hud {
+                top: 10px;
+                left: 10px;
+                right: 10px;
+                gap: 8px;
+            }
+            .glass-pill {
+                padding: 6px 10px;
+                border-radius: 13px;
+            }
+            .brand-text span { display: none; }
+            .mode-btn {
+                padding: 6px 10px;
+                font-size: 0.74rem;
+            }
+            .arcade-hud {
+                top: auto;
+                bottom: 52px;
+                padding: 8px 14px;
+                gap: 10px;
+            }
+            .shield-bar-wrap { width: 74px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Main 60fps Cosmic Canvas -->
+    <canvas id="universeCanvas"></canvas>
+
+    <!-- Top Glassmorphic HUD -->
+    <header class="top-hud">
+        <div class="hud-group">
+            <div class="glass-pill brand-title" id="coreHudBtn" style="cursor:pointer;" title="Inspect Manchu's INTJ Core">
+                <div class="brand-star"></div>
+                <div class="brand-text">
+                    <h1>Manchu's Universe</h1>
+                    <span>INTJ Cosmic Blueprint</span>
+                </div>
+            </div>
+
+            <div class="glass-pill" style="padding: 4px;">
+                <div class="mode-switch">
+                    <button class="mode-btn active" id="btnExploreMode">✨ Explore</button>
+                    <button class="mode-btn" id="btnArcadeMode">🛡️ Defend Comfort Zone</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="hud-group">
+            <div class="glass-pill" id="exploreStatsPill">
+                <div class="stat-item">
+                    <span class="stat-label">Harmonized</span>
+                    <span class="stat-value cyan" id="harmonizedCount">0 / 6</span>
+                </div>
+                <div class="divider-v"></div>
+                <div class="stat-item">
+                    <span class="stat-label">Resonance</span>
+                    <span class="stat-value gold" id="resonanceScore">0</span>
+                </div>
+                <div class="divider-v"></div>
+                <div class="stat-item">
+                    <span class="stat-label">Orbit Rank</span>
+                    <span class="stat-value violet" id="playerRank">Distant Stranger</span>
+                </div>
+            </div>
+
+            <button class="icon-btn" id="btnPauseOrbit" title="Pause / Resume Orbits">⏸️</button>
+            <button class="icon-btn" id="btnAudioToggle" title="Toggle Cosmic Sound">🔊</button>
+        </div>
+    </header>
+
+    <!-- Arcade Mode Live HUD -->
+    <div class="arcade-hud" id="arcadeHud">
+        <div class="stat-item">
+            <span class="stat-label">Time</span>
+            <span class="stat-value gold" id="arcadeTimer">45s</span>
+        </div>
+        <div class="divider-v"></div>
+        <div class="stat-item">
+            <span class="stat-label">Score</span>
+            <span class="stat-value cyan" id="arcadeScore">0</span>
+        </div>
+        <div class="divider-v"></div>
+        <div class="stat-item">
+            <span class="stat-label">Combo</span>
+            <span class="stat-value violet" id="arcadeCombo">x1</span>
+        </div>
+        <div class="divider-v"></div>
+        <div class="stat-item">
+            <span class="stat-label">Comfort Shield (<span id="shieldPct">100%</span>)</span>
+            <div class="shield-bar-wrap">
+                <div class="shield-bar-fill" id="shieldBarFill"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hover Tooltip -->
+    <div id="planetTooltip">
+        <strong id="ttName">Planet</strong>
+        <span class="tt-sub" id="ttSub">Click to inspect</span>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toastBanner">✨ Constellation of Manchu Unlocked!</div>
+
+    <!-- Bottom Guidance Pill -->
+    <div class="bottom-hint" id="bottomHint">
+        Click <strong>Manchu</strong> at the center or any <strong>orbiting planet</strong> to explore her universe & harmonize her traits.
+    </div>
+
+    <!-- Slide-Over Planet Inspector Panel -->
+    <aside class="side-panel" id="planetPanel" aria-hidden="true">
+        <div class="panel-header">
+            <div>
+                <div class="planet-badge" id="panelBadge">Orbiting World</div>
+                <h2 class="panel-title" id="panelTitle">Planet Name</h2>
+                <p class="panel-subtitle" id="panelSubtitle">Subtitle</p>
+            </div>
+            <button class="close-btn" id="closePanelBtn" aria-label="Close panel">✕</button>
+        </div>
+        <div class="panel-body">
+            <div class="quote-box" id="panelQuote">"Quote"</div>
+
+            <div>
+                <div class="section-label">Core Traits & Frequencies</div>
+                <div class="traits-grid" id="panelTraits"></div>
+            </div>
+
+            <div class="challenge-card">
+                <div class="section-label" style="margin-bottom:0; color: var(--accent-gold);">⚡ Vibe-Check Mini-Challenge</div>
+                <p class="challenge-question" id="challengeQuestion">Question text</p>
+                <div id="challengeChoices" style="display:flex; flex-direction:column; gap:10px;"></div>
+                <div class="feedback-box" id="challengeFeedback"></div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Center Core Modal (Manchu's INTJ Blueprint) -->
+    <div class="modal-backdrop" id="coreModal">
+        <div class="modal-card">
+            <button class="close-btn" id="closeCoreModal" style="position:absolute; top:18px; right:18px;">✕</button>
+            <div class="core-avatar">✨</div>
+            <div style="text-align:center; margin-bottom:18px;">
+                <span class="planet-badge" style="background:rgba(251,191,36,0.18); color:#fde68a; border:1px solid rgba(251,191,36,0.4);">
+                    ☀️ Center of the Universe
+                </span>
+                <h2 class="font-display" style="font-size:1.7rem; margin-top:4px;">MANCHU — The INTJ Core</h2>
+                <p style="color:var(--text-secondary); font-size:0.88rem; margin-top:4px;">
+                    Radiating curiosity, rationality, independence & a gentle smile.
+                </p>
+            </div>
+
+            <div class="quote-box" style="margin-bottom:16px;">
+                "Believe in yourself. Freedom is non-negotiable — in life, in friendships, and in success."
+            </div>
+
+            <div class="section-label">Core Essence</div>
+            <div class="traits-grid" style="margin-bottom:18px;">
+                <span class="trait-chip">🧠 INTJ Mastermind</span>
+                <span class="trait-chip">🔍 Rational & Curious</span>
+                <span class="trait-chip">⚖️ Emotional yet Practical</span>
+                <span class="trait-chip">😊 Always Wears a Gentle Smile</span>
+                <span class="trait-chip">🚀 Ambition: Independent Woman</span>
+                <span class="trait-chip">🎧 Deep Listener</span>
+                <span class="trait-chip">💬 Chat Over Calls</span>
+                <span class="trait-chip">🛡️ Strong Comfort Zone</span>
+            </div>
+
+            <div style="display:flex; justify-content:center;">
+                <button class="primary-btn" id="coreModalDoneBtn">Return to Orbit</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Arcade End-of-Round Summary Modal -->
+    <div class="modal-backdrop" id="arcadeEndModal">
+        <div class="modal-card" style="text-align:center;">
+            <div style="font-size:2.6rem; margin-bottom:8px;" id="arcadeEndIcon">🛡️</div>
+            <h2 class="font-display" style="font-size:1.6rem; margin-bottom:6px;" id="arcadeEndTitle">Comfort Zone Defended!</h2>
+            <p style="color:var(--text-secondary); font-size:0.9rem; margin-bottom:18px;" id="arcadeEndSubtitle">
+                Manchu's peaceful orbit remains protected.
+            </p>
+
+            <div class="glass-pill" style="justify-content:space-around; margin-bottom:20px; padding:14px;">
+                <div class="stat-item" style="align-items:center;">
+                    <span class="stat-label">Final Score</span>
+                    <span class="stat-value gold" id="endScoreVal">0</span>
+                </div>
+                <div class="divider-v"></div>
+                <div class="stat-item" style="align-items:center;">
+                    <span class="stat-label">Max Combo</span>
+                    <span class="stat-value violet" id="endComboVal">x1</span>
+                </div>
+                <div class="divider-v"></div>
+                <div class="stat-item" style="align-items:center;">
+                    <span class="stat-label">Shield Left</span>
+                    <span class="stat-value cyan" id="endShieldVal">100%</span>
+                </div>
+            </div>
+
+            <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
+                <button class="primary-btn" id="btnPlayAgain">🔄 Play Again</button>
+                <button class="secondary-btn" id="btnBackExplore">✨ Return to Explore</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =====================================================================
+           MANCHU'S UNIVERSE — CORE ENGINE & GAME LOGIC
+           ===================================================================== */
+        (function () {
+            'use strict';
+
+            // -----------------------------------------------------------------
+            // 1. WEB AUDIO API COSMIC CHIME SYNTHESIZER (Zero External Assets)
+            // -----------------------------------------------------------------
+            const AudioEngine = {
+                ctx: null,
+                muted: false,
+                init() {
+                    if (!this.ctx) {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        if (AudioCtx) this.ctx = new AudioCtx();
+                    }
+                    if (this.ctx && this.ctx.state === 'suspended') {
+                        this.ctx.resume();
+                    }
+                },
+                playTone(freq, duration = 0.25, type = 'sine', volume = 0.12, delay = 0) {
+                    if (this.muted) return;
+                    this.init();
+                    if (!this.ctx) return;
+
+                    const now = this.ctx.currentTime + delay;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, now);
+
+                    gain.gain.setValueAtTime(0.0001, now);
+                    gain.gain.exponentialRampToValueAtTime(volume, now + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + duration + 0.02);
+                },
+                playSelect() {
+                    this.playTone(523.25, 0.22, 'sine', 0.1);
+                    this.playTone(659.25, 0.28, 'triangle', 0.08, 0.06);
+                },
+                playHarmonize() {
+                    const notes = [523.25, 659.25, 783.99, 1046.5];
+                    notes.forEach((n, i) => this.playTone(n, 0.45, 'sine', 0.11, i * 0.07));
+                },
+                playConstellation() {
+                    const chord = [440, 554.37, 659.25, 880, 1108.73, 1318.5];
+                    chord.forEach((n, i) => this.playTone(n, 0.9, 'triangle', 0.1, i * 0.09));
+                },
+                playError() {
+                    this.playTone(220, 0.22, 'sawtooth', 0.06);
+                    this.playTone(185, 0.26, 'sawtooth', 0.05, 0.08);
+                },
+                playZap() {
+                    this.playTone(880, 0.12, 'triangle', 0.1);
+                    this.playTone(1320, 0.14, 'sine', 0.08, 0.04);
+                },
+                playGoodOrb() {
+                    this.playTone(660, 0.18, 'sine', 0.09);
+                    this.playTone(990, 0.22, 'sine', 0.08, 0.05);
+                },
+                playShieldHit() {
+                    this.playTone(130, 0.3, 'sawtooth', 0.1);
+                    this.playTone(95, 0.35, 'square', 0.07, 0.05);
+                }
+            };
+
+            // -----------------------------------------------------------------
+            // 2. PLANETS DATA (Faithful to Manchu's Digital Personality Blueprint)
+            // -----------------------------------------------------------------
+            const PLANETS = [
+                {
+                    id: 'veritas',
+                    name: 'Veritas',
+                    subtitle: 'Mind & Curiosity',
+                    orbitIndex: 1,
+                    orbitFactor: 0.25,
+                    radius: 17,
+                    speed: 0.26,
+                    angle: 0.4,
+                    colorA: '#818cf8',
+                    colorB: '#312e81',
+                    glow: 'rgba(129, 140, 248, 0.65)',
+                    hasRing: true,
+                    quote: '"Rationality and curiosity — always questioning, imagining, and trusting intuition."',
+                    traits: [
+                        'INTJ Rationality',
+                        'Deep Curiosity',
+                        'Strong Intuition',
+                        'Imaginative Thinker',
+                        'Overthinks yet Prefers Quick Decisions',
+                        'Psychology & Philosophy',
+                        'Loves English & Languages'
+                    ],
+                    challenge: {
+                        question: 'You want to spark a genuinely engaging conversation with Manchu. Which topic do you bring up?',
+                        choices: [
+                            {
+                                text: 'Psychology, Philosophy & fascinating English language nuances',
+                                correct: true,
+                                feedback: 'Spot on! Her eyes light up for deep ideas, psychology, philosophy, and languages. Veritas is now harmonized!'
+                            },
+                            {
+                                text: 'Small talk about marriage plans and family expectations',
+                                correct: false,
+                                feedback: 'Oof! That\'s a topic she prefers to avoid. Try sparking her curiosity instead!'
+                            }
+                        ]
+                    }
+                },
+                {
+                    id: 'libertas',
+                    name: 'Libertas',
+                    subtitle: 'Freedom & Independence',
+                    orbitIndex: 2,
+                    orbitFactor: 0.36,
+                    radius: 19,
+                    speed: 0.20,
+                    angle: 1.9,
+                    colorA: '#22d3ee',
+                    colorB: '#047857',
+                    glow: 'rgba(34, 211, 238, 0.65)',
+                    isCrystal: true,
+                    quote: '"Believe in yourself. Freedom is what I value in life, friendships, and success."',
+                    traits: [
+                        'Freedom is Non-Negotiable',
+                        'Ambition: Independent Woman',
+                        'Principle: Believe in Yourself',
+                        'Values Freedom in Friendships',
+                        'Self-Reliant Spirit'
+                    ],
+                    challenge: {
+                        question: 'A cosmic message drifts in: "Just depend on me for everything!" How do you respond?',
+                        choices: [
+                            {
+                                text: 'Respect her independence and cheer on her own journey',
+                                correct: true,
+                                feedback: 'Pure resonance! Never ask her to depend on you — cheering her independence harmonizes Libertas!'
+                            },
+                            {
+                                text: 'Insist that she should rely on you for all her decisions',
+                                correct: false,
+                                feedback: 'Boundary alert! Dependency is a strict no-go. Freedom is her #1 non-negotiable.'
+                            }
+                        ]
+                    }
+                },
+                {
+                    id: 'melodia',
+                    name: 'Melodia',
+                    subtitle: 'Songs, Art & Joy',
+                    orbitIndex: 3,
+                    orbitFactor: 0.48,
+                    radius: 18,
+                    speed: 0.16,
+                    angle: 3.3,
+                    colorA: '#fb7185',
+                    colorB: '#9d174d',
+                    glow: 'rgba(251, 113, 133, 0.65)',
+                    hasMusicParticles: true,
+                    quote: '"Happiness is good songs, great food, a captivating movie, and a gentle smile."',
+                    traits: [
+                        'Listening to Songs',
+                        'Eating Favorite Foods',
+                        'Watching Movies',
+                        'Creative Love for Songs & Art',
+                        'Gentle Smile Always on Face'
+                    ],
+                    challenge: {
+                        question: 'She\'s feeling a bit down after facing unfair judgment from others. How do you brighten her orbit?',
+                        choices: [
+                            {
+                                text: 'Share a great playlist, a good movie recommendation, and favorite food',
+                                correct: true,
+                                feedback: 'Instant warm smile! Music, movies, and good food are her favorite happiness boosters. Melodia harmonized!'
+                            },
+                            {
+                                text: 'Call her up and give a 1-hour lecture on how to ignore people',
+                                correct: false,
+                                feedback: 'Long phone calls and lectures drain her energy. Keep it cozy with songs and good vibes!'
+                            }
+                        ]
+                    }
+                },
+                {
+                    id: 'empathia',
+                    name: 'Empathia',
+                    subtitle: 'Kindness & Deep Listening',
+                    orbitIndex: 4,
+                    orbitFactor: 0.60,
+                    radius: 20,
+                    speed: 0.13,
+                    angle: 4.6,
+                    colorA: '#fbbf24',
+                    colorB: '#b45309',
+                    glow: 'rgba(251, 191, 36, 0.65)',
+                    quote: '"She listens very carefully — especially when someone shares their worst moments."',
+                    traits: [
+                        'Deeply Attentive Listener',
+                        'Speaks Gently with Kindness',
+                        'High Empathy',
+                        'Understands Perspectives Deeply',
+                        'Shows Affection by Talking'
+                    ],
+                    challenge: {
+                        question: 'She listened patiently to your rough day and you want to show appreciation. What do you do?',
+                        choices: [
+                            {
+                                text: 'Thank her sincerely and respect her modest, deflecting smile',
+                                correct: true,
+                                feedback: 'She smiles modestly: "Maine kuch kia nhi hai pr fir bhi welcome 🙂‍↕️" — Empathia is harmonized!'
+                            },
+                            {
+                                text: 'Write an overly dramatic book of poems insisting she\'s a goddess',
+                                correct: false,
+                                feedback: 'Manchu replies: "Mere liye ek book likhna, song likhna, poetries likhna ye sb hi time waste hai! You can write these for anybody else!"'
+                            }
+                        ]
+                    }
+                },
+                {
+                    id: 'hinglish',
+                    name: 'Hinglish',
+                    subtitle: 'Communication Orbit',
+                    orbitIndex: 5,
+                    orbitFactor: 0.72,
+                    radius: 17,
+                    speed: 0.105,
+                    angle: 0.9,
+                    colorA: '#c084fc',
+                    colorB: '#581c87',
+                    glow: 'rgba(192, 132, 252, 0.65)',
+                    hasChatMoons: true,
+                    quote: '"I\'ll read it thodi der main" • "Maine kuch kia nhi hai pr fir bhi welcome 🙂‍↕️"',
+                    traits: [
+                        'Prefers Chat Over Calls',
+                        'Casual Hinglish Style',
+                        'Switches to English for Deep Emotions',
+                        'Uses Lots of Emojis 🙂‍↕️',
+                        'Straightforward yet Kind'
+                    ],
+                    challenge: {
+                        question: 'You want to reach out and catch up with Manchu. What\'s the best approach?',
+                        choices: [
+                            {
+                                text: 'Send a casual, thoughtful Hinglish text with emojis',
+                                correct: true,
+                                feedback: 'Perfect frequency! She\'s a mobile-chat person who loves casual Hinglish & expressive emojis. Hinglish harmonized!'
+                            },
+                            {
+                                text: 'Call her 5 times in a row to force a long voice conversation',
+                                correct: false,
+                                feedback: 'Whoa, slow down! She strongly prefers chat over calls. Send a chill text instead!'
+                            }
+                        ]
+                    }
+                },
+                {
+                    id: 'solitude',
+                    name: 'Solitude',
+                    subtitle: 'The Introvert\'s Sanctuary',
+                    orbitIndex: 6,
+                    orbitFactor: 0.84,
+                    radius: 18,
+                    speed: 0.085,
+                    angle: 5.5,
+                    colorA: '#93c5fd',
+                    colorB: '#1e3a8a',
+                    glow: 'rgba(147, 197, 253, 0.65)',
+                    isMoonlike: true,
+                    quote: '"Don\'t try to enter my comfort zone — let trust build naturally."',
+                    traits: [
+                        'Introverted Sanctuary',
+                        'Quiet Around Strangers',
+                        'Opens Up with Close Friends',
+                        'Keeps Emotions Private',
+                        'Quirky Habit: Stalking Own Highlights'
+                    ],
+                    challenge: {
+                        question: 'You just met Manchu for the very first time. How do you respect her orbit?',
+                        choices: [
+                            {
+                                text: 'Keep it chill, don\'t force conversation, let her warm up naturally',
+                                correct: true,
+                                feedback: 'Respecting her comfort zone earns her quiet trust. Solitude is now harmonized!'
+                            },
+                            {
+                                text: 'Talk nonstop and immediately push into her personal comfort zone',
+                                correct: false,
+                                feedback: 'Too much, too fast! She dislikes people trying to talk a lot with her right away. Give her space!'
+                            }
+                        ]
+                    }
+                }
+            ];
+
+            // -----------------------------------------------------------------
+            // 3. STATE MANAGEMENT
+            // -----------------------------------------------------------------
+            const canvas = document.getElementById('universeCanvas');
+            const ctx = canvas.getContext('2d');
+
+            const state = {
+                width: window.innerWidth,
+                height: window.innerHeight,
+                cx: window.innerWidth / 2,
+                cy: window.innerHeight / 2,
+                maxRadius: 300,
+                mode: 'explore', // 'explore' | 'arcade'
+                paused: false,
+                time: 0,
+                lastFrame: performance.now(),
+
+                // Explore state
+                harmonized: new Set(),
+                resonance: 0,
+                selectedPlanet: null,
+                hoveredEntity: null,
+                constellationUnlocked: false,
+                constellationProgress: 0,
+
+                // Pointer
+                mouseX: -999,
+                mouseY: -999,
+
+                // Background parallax stars & nebula
+                stars: [],
+                particles: [],
+                floatingTexts: [],
+                lasers: [],
+
+                // Arcade state
+                arcade: {
+                    active: false,
+                    timeLeft: 45,
+                    score: 0,
+                    combo: 1,
+                    maxCombo: 1,
+                    shield: 100,
+                    spawnTimer: 0,
+                    entities: [],
+                    shieldFlash: 0
+                }
+            };
+
+            // Good & Bad Arcade Templates
+            const GOOD_ORBS = [
+                { icon: '🎵', label: 'Songs', color: '#38bdf8' },
+                { icon: '💬', label: 'Chat', color: '#a78bfa' },
+                { icon: '📚', label: 'Philosophy', color: '#fbbf24' },
+                { icon: '🍜', label: 'Food', color: '#34d399' },
+                { icon: '✨', label: 'Freedom', color: '#22d3ee' }
+            ];
+
+            const BAD_ASTEROIDS = [
+                { icon: '📞', label: 'Sudden Call' },
+                { icon: '🗣️', label: 'Over-talking' },
+                { icon: '⚖️', label: 'Judgment' },
+                { icon: '⛓️', label: 'Dependency' }
+            ];
+
+            // -----------------------------------------------------------------
+            // 4. CANVAS RESIZE & STARFIELD INITIALIZATION
+            // -----------------------------------------------------------------
+            function initStars() {
+                state.stars = [];
+                const count = Math.min(220, Math.floor((state.width * state.height) / 5500));
+                for (let i = 0; i < count; i++) {
+                    state.stars.push({
+                        x: Math.random() * state.width,
+                        y: Math.random() * state.height,
+                        r: Math.random() * 1.7 + 0.3,
+                        depth: Math.random() * 0.8 + 0.2,
+                        twinkleSpeed: Math.random() * 2.5 + 0.8,
+                        phase: Math.random() * Math.PI * 2,
+                        hue: Math.random() < 0.2 ? 45 : (Math.random() < 0.5 ? 250 : 200)
+                    });
+                }
+            }
+
+            function resizeCanvas() {
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                state.width = window.innerWidth;
+                state.height = window.innerHeight;
+                canvas.width = state.width * dpr;
+                canvas.height = state.height * dpr;
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                state.cx = state.width / 2;
+                state.cy = state.height / 2 + (state.width < 720 ? 14 : 18);
+                const minDim = Math.min(state.width, state.height);
+                state.maxRadius = Math.max(130, minDim * 0.41);
+                initStars();
+            }
+
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas();
+
+            // -----------------------------------------------------------------
+            // 5. HELPER FUNCTIONS (Particles, Floating Text, UI Updates)
+            // -----------------------------------------------------------------
+            function spawnBurst(x, y, color, count = 18) {
+                for (let i = 0; i < count; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = Math.random() * 130 + 35;
+                    state.particles.push({
+                        x, y,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        life: 1,
+                        decay: Math.random() * 1.1 + 0.7,
+                        r: Math.random() * 3 + 1.5,
+                        color
+                    });
+                }
+            }
+
+            function spawnFloatingText(x, y, text, color = '#fde68a') {
+                state.floatingTexts.push({
+                    x, y, text, color, life: 1
+                });
+            }
+
+            function showToast(msg) {
+                const toast = document.getElementById('toastBanner');
+                toast.textContent = msg;
+                toast.classList.add('show');
+                clearTimeout(toast._timer);
+                toast._timer = setTimeout(() => toast.classList.remove('show'), 3600);
+            }
+
+            function getRank(count) {
+                if (count >= 6) return 'Inner Orbit Confidant';
+                if (count >= 4) return 'Trusted Chat Buddy';
+                if (count >= 2) return 'Quiet Observer';
+                return 'Distant Stranger';
+            }
+
+            function updateExploreHUD() {
+                const count = state.harmonized.size;
+                document.getElementById('harmonizedCount').textContent = `${count} / 6`;
+                document.getElementById('resonanceScore').textContent = state.resonance;
+                document.getElementById('playerRank').textContent = getRank(count);
+            }
+
+            function updateArcadeHUD() {
+                const a = state.arcade;
+                document.getElementById('arcadeTimer').textContent = `${Math.ceil(a.timeLeft)}s`;
+                document.getElementById('arcadeScore').textContent = a.score;
+                document.getElementById('arcadeCombo').textContent = `x${a.combo}`;
+                document.getElementById('shieldPct').textContent = `${Math.max(0, Math.round(a.shield))}%`;
+                const bar = document.getElementById('shieldBarFill');
+                bar.style.width = `${Math.max(0, a.shield)}%`;
+                if (a.shield > 50) {
+                    bar.style.background = 'linear-gradient(90deg, #34d399, #22d3ee)';
+                } else if (a.shield > 25) {
+                    bar.style.background = 'linear-gradient(90deg, #fbbf24, #f97316)';
+                } else {
+                    bar.style.background = 'linear-gradient(90deg, #f43f5e, #e11d48)';
+                }
+            }
+
+            function getPlanetPos(planet) {
+                const r = state.maxRadius * planet.orbitFactor;
+                return {
+                    x: state.cx + Math.cos(planet.angle) * r,
+                    y: state.cy + Math.sin(planet.angle) * r,
+                    orbitR: r
+                };
+            }
+
+            // -----------------------------------------------------------------
+            // 6. PLANET INSPECTOR PANEL & CORE MODAL
+            // -----------------------------------------------------------------
+            const planetPanel = document.getElementById('planetPanel');
+            const coreModal = document.getElementById('coreModal');
+            const arcadeEndModal = document.getElementById('arcadeEndModal');
+
+            function openPlanetPanel(planet) {
+                state.selectedPlanet = planet;
+                AudioEngine.playSelect();
+
+                const isHarmonized = state.harmonized.has(planet.id);
+                const badge = document.getElementById('panelBadge');
+                badge.textContent = isHarmonized ? '✨ Harmonized World' : '🪐 Orbiting World';
+                badge.style.background = isHarmonized ? 'rgba(52, 211, 153, 0.2)' : 'rgba(167, 139, 250, 0.18)';
+                badge.style.color = isHarmonized ? '#6ee7b7' : '#ddd6fe';
+                badge.style.border = `1px solid ${isHarmonized ? 'rgba(52,211,153,0.45)' : 'rgba(167,139,250,0.4)'}`;
+
+                document.getElementById('panelTitle').textContent = planet.name;
+                document.getElementById('panelSubtitle').textContent = planet.subtitle;
+                document.getElementById('panelQuote').textContent = planet.quote;
+
+                const traitsEl = document.getElementById('panelTraits');
+                traitsEl.innerHTML = '';
+                planet.traits.forEach(t => {
+                    const chip = document.createElement('span');
+                    chip.className = 'trait-chip';
+                    chip.textContent = t;
+                    traitsEl.appendChild(chip);
+                });
+
+                document.getElementById('challengeQuestion').textContent = planet.challenge.question;
+                const choicesEl = document.getElementById('challengeChoices');
+                const feedbackEl = document.getElementById('challengeFeedback');
+                choicesEl.innerHTML = '';
+                feedbackEl.className = 'feedback-box';
+                feedbackEl.textContent = '';
+
+                // Shuffle choices so correct isn't always first
+                const shuffled = [...planet.challenge.choices].sort(() => Math.random() - 0.5);
+
+                shuffled.forEach(choice => {
+                    const btn = document.createElement('button');
+                    btn.className = 'choice-btn';
+                    btn.textContent = choice.text;
+                    if (isHarmonized && choice.correct) {
+                        btn.classList.add('correct');
+                    }
+
+                    btn.addEventListener('click', () => {
+                        if (choice.correct) {
+                            btn.classList.add('correct');
+                            feedbackEl.textContent = choice.feedback;
+                            feedbackEl.className = 'feedback-box show success';
+
+                            if (!state.harmonized.has(planet.id)) {
+                                state.harmonized.add(planet.id);
+                                state.resonance += 100;
+                                updateExploreHUD();
+                                AudioEngine.playHarmonize();
+
+                                const pos = getPlanetPos(planet);
+                                spawnBurst(pos.x, pos.y, '#fbbf24', 28);
+                                spawnFloatingText(pos.x, pos.y - 24, '+100 Resonance ✨', '#fde68a');
+
+                                badge.textContent = '✨ Harmonized World';
+                                badge.style.background = 'rgba(52, 211, 153, 0.2)';
+                                badge.style.color = '#6ee7b7';
+
+                                if (state.harmonized.size === PLANETS.length && !state.constellationUnlocked) {
+                                    state.constellationUnlocked = true;
+                                    AudioEngine.playConstellation();
+                                    showToast('✨ Constellation of Manchu Unlocked! Rank: Inner Orbit Confidant');
+                                    spawnBurst(state.cx, state.cy, '#fde68a', 50);
+                                } else {
+                                    showToast(`✨ ${planet.name} Harmonized! (+100 Resonance)`);
+                                }
+                            } else {
+                                AudioEngine.playSelect();
+                            }
+                        } else {
+                            btn.classList.add('wrong');
+                            feedbackEl.textContent = choice.feedback;
+                            feedbackEl.className = 'feedback-box show error';
+                            AudioEngine.playError();
+                        }
+                    });
+                    choicesEl.appendChild(btn);
+                });
+
+                planetPanel.classList.add('open');
+                planetPanel.setAttribute('aria-hidden', 'false');
+            }
+
+            function closePlanetPanel() {
+                planetPanel.classList.remove('open');
+                planetPanel.setAttribute('aria-hidden', 'true');
+                state.selectedPlanet = null;
+            }
+
+            // -----------------------------------------------------------------
+            // 7. ARCADE MODE: DEFEND THE COMFORT ZONE
+            // -----------------------------------------------------------------
+            function startArcadeMode() {
+                state.mode = 'arcade';
+                closePlanetPanel();
+                coreModal.classList.remove('open');
+                arcadeEndModal.classList.remove('open');
+
+                document.getElementById('btnExploreMode').classList.remove('active');
+                document.getElementById('btnArcadeMode').classList.add('arcade-active');
+                document.getElementById('arcadeHud').classList.add('visible');
+                document.getElementById('bottomHint').innerHTML =
+                    'Zap <strong style="color:#fb7185;">Red Boundary-Breaker Asteroids</strong> before they hit the Comfort Zone! Let <strong>Good Vibe Orbs</strong> reach Manchu (or tap them for bonus!).';
+
+                state.arcade = {
+                    active: true,
+                    timeLeft: 45,
+                    score: 0,
+                    combo: 1,
+                    maxCombo: 1,
+                    shield: 100,
+                    spawnTimer: 0.4,
+                    entities: [],
+                    shieldFlash: 0
+                };
+                updateArcadeHUD();
+                AudioEngine.playSelect();
+            }
+
+            function switchToExploreMode() {
+                state.mode = 'explore';
+                state.arcade.active = false;
+                arcadeEndModal.classList.remove('open');
+
+                document.getElementById('btnExploreMode').classList.add('active');
+                document.getElementById('btnArcadeMode').classList.remove('arcade-active');
+                document.getElementById('arcadeHud').classList.remove('visible');
+                document.getElementById('bottomHint').innerHTML =
+                    'Click <strong>Manchu</strong> at the center or any <strong>orbiting planet</strong> to explore her universe & harmonize her traits.';
+                AudioEngine.playSelect();
+            }
+
+            function spawnArcadeEntity() {
+                const angle = Math.random() * Math.PI * 2;
+                const spawnDist = Math.max(state.width, state.height) * 0.56 + 30;
+                const isBad = Math.random() < 0.58;
+                const template = isBad
+                    ? BAD_ASTEROIDS[Math.floor(Math.random() * BAD_ASTEROIDS.length)]
+                    : GOOD_ORBS[Math.floor(Math.random() * GOOD_ORBS.length)];
+
+                const speed = (isBad ? 68 : 62) + Math.random() * 36 + (45 - state.arcade.timeLeft) * 1.1;
+                state.arcade.entities.push({
+                    x: state.cx + Math.cos(angle) * spawnDist,
+                    y: state.cy + Math.sin(angle) * spawnDist,
+                    vx: -Math.cos(angle) * speed,
+                    vy: -Math.sin(angle) * speed,
+                    radius: isBad ? 24 : 20,
+                    isBad,
+                    icon: template.icon,
+                    label: template.label,
+                    color: isBad ? '#f43f5e' : template.color,
+                    pulse: Math.random() * Math.PI * 2
+                });
+            }
+
+            function endArcadeRound(survived) {
+                state.arcade.active = false;
+                document.getElementById('arcadeEndIcon').textContent = survived ? '🛡️✨' : '💫';
+                document.getElementById('arcadeEndTitle').textContent = survived
+                    ? 'Comfort Zone Protected!'
+                    : 'Comfort Zone Overwhelmed!';
+                document.getElementById('arcadeEndSubtitle').textContent = survived
+                    ? 'Manchu\'s peaceful universe stayed calm, kind, and free.'
+                    : 'Too many boundary-breakers got through — recharge and try again!';
+                document.getElementById('endScoreVal').textContent = state.arcade.score;
+                document.getElementById('endComboVal').textContent = `x${state.arcade.maxCombo}`;
+                document.getElementById('endShieldVal').textContent = `${Math.max(0, Math.round(state.arcade.shield))}%`;
+
+                // Add arcade bonus to resonance
+                if (state.arcade.score > 0) {
+                    state.resonance += Math.floor(state.arcade.score / 5);
+                    updateExploreHUD();
+                }
+
+                arcadeEndModal.classList.add('open');
+                if (survived) AudioEngine.playConstellation();
+                else AudioEngine.playError();
+            }
+
+            // -----------------------------------------------------------------
+            // 8. POINTER INTERACTION (Mouse + Touch)
+            // -----------------------------------------------------------------
+            function handlePointerMove(e) {
+                const rect = canvas.getBoundingClientRect();
+                state.mouseX = e.clientX - rect.left;
+                state.mouseY = e.clientY - rect.top;
+
+                if (state.mode !== 'explore') {
+                    document.getElementById('planetTooltip').classList.remove('show');
+                    canvas.style.cursor = 'crosshair';
+                    return;
+                }
+
+                let hovered = null;
+                // Check center star
+                const distCore = Math.hypot(state.mouseX - state.cx, state.mouseY - state.cy);
+                if (distCore < 36) {
+                    hovered = { name: 'MANCHU — The INTJ Core', sub: 'Click to view Core Blueprint', x: state.cx, y: state.cy - 36 };
+                } else {
+                    for (const p of PLANETS) {
+                        const pos = getPlanetPos(p);
+                        if (Math.hypot(state.mouseX - pos.x, state.mouseY - pos.y) < p.radius + 14) {
+                            hovered = {
+                                name: `${p.name} (${p.subtitle})`,
+                                sub: state.harmonized.has(p.id) ? '✨ Harmonized • Click to revisit' : 'Click to inspect & Vibe-Check',
+                                x: pos.x,
+                                y: pos.y - p.radius - 10,
+                                planet: p
+                            };
+                            break;
+                        }
+                    }
+                }
+
+                state.hoveredEntity = hovered;
+                const tt = document.getElementById('planetTooltip');
+                if (hovered) {
+                    canvas.style.cursor = 'pointer';
+                    document.getElementById('ttName').textContent = hovered.name;
+                    document.getElementById('ttSub').textContent = hovered.sub;
+                    tt.style.left = `${hovered.x}px`;
+                    tt.style.top = `${hovered.y}px`;
+                    tt.classList.add('show');
+                } else {
+                    canvas.style.cursor = 'default';
+                    tt.classList.remove('show');
+                }
+            }
+
+            function handlePointerDown(e) {
+                const rect = canvas.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+
+                if (state.mode === 'explore') {
+                    // Check Center Star
+                    if (Math.hypot(x - state.cx, y - state.cy) < 38) {
+                        closePlanetPanel();
+                        coreModal.classList.add('open');
+                        AudioEngine.playSelect();
+                        return;
+                    }
+                    // Check Planets
+                    for (const p of PLANETS) {
+                        const pos = getPlanetPos(p);
+                        if (Math.hypot(x - pos.x, y - pos.y) < p.radius + 16) {
+                            openPlanetPanel(p);
+                            return;
+                        }
+                    }
+                } else if (state.mode === 'arcade' && state.arcade.active) {
+                    // Check entities (generous tap radius for mobile)
+                    for (let i = state.arcade.entities.length - 1; i >= 0; i--) {
+                        const ent = state.arcade.entities[i];
+                        if (Math.hypot(x - ent.x, y - ent.y) < ent.radius + 22) {
+                            // Fire starlight beam from Manchu
+                            state.lasers.push({
+                                x1: state.cx, y1: state.cy,
+                                x2: ent.x, y2: ent.y,
+                                color: ent.isBad ? '#38bdf8' : '#fbbf24',
+                                life: 1
+                            });
+
+                            if (ent.isBad) {
+                                const pts = 25 * state.arcade.combo;
+                                state.arcade.score += pts;
+                                state.arcade.combo = Math.min(10, state.arcade.combo + 1);
+                                state.arcade.maxCombo = Math.max(state.arcade.maxCombo, state.arcade.combo);
+                                spawnBurst(ent.x, ent.y, '#fb7185', 22);
+                                spawnFloatingText(ent.x, ent.y - 12, `+${pts} Zapped!`, '#38bdf8');
+                                AudioEngine.playZap();
+                            } else {
+                                // Bonus resonance for tapping Good Vibe Orb
+                                const pts = 20 * state.arcade.combo;
+                                state.arcade.score += pts;
+                                spawnBurst(ent.x, ent.y, ent.color, 18);
+                                spawnFloatingText(ent.x, ent.y - 12, `+${pts} Vibe Boost!`, '#fde68a');
+                                AudioEngine.playGoodOrb();
+                            }
+
+                            state.arcade.entities.splice(i, 1);
+                            updateArcadeHUD();
+                            return;
+                        }
+                    }
+                }
+            }
+
+            canvas.addEventListener('pointermove', handlePointerMove);
+            canvas.addEventListener('pointerdown', handlePointerDown);
+
+            // -----------------------------------------------------------------
+            // 9. UI BUTTON LISTENERS
+            // -----------------------------------------------------------------
+            document.getElementById('btnExploreMode').addEventListener('click', switchToExploreMode);
+            document.getElementById('btnArcadeMode').addEventListener('click', startArcadeMode);
+            document.getElementById('btnPlayAgain').addEventListener('click', startArcadeMode);
+            document.getElementById('btnBackExplore').addEventListener('click', switchToExploreMode);
+
+            document.getElementById('closePanelBtn').addEventListener('click', closePlanetPanel);
+            document.getElementById('coreHudBtn').addEventListener('click', () => {
+                if (state.mode === 'explore') {
+                    closePlanetPanel();
+                    coreModal.classList.add('open');
+                    AudioEngine.playSelect();
+                }
+            });
+            document.getElementById('closeCoreModal').addEventListener('click', () => coreModal.classList.remove('open'));
+            document.getElementById('coreModalDoneBtn').addEventListener('click', () => coreModal.classList.remove('open'));
+
+            document.getElementById('btnPauseOrbit').addEventListener('click', (e) => {
+                state.paused = !state.paused;
+                e.currentTarget.textContent = state.paused ? '▶️' : '⏸️';
+                AudioEngine.playSelect();
+            });
+
+            document.getElementById('btnAudioToggle').addEventListener('click', (e) => {
+                AudioEngine.muted = !AudioEngine.muted;
+                e.currentTarget.textContent = AudioEngine.muted ? '🔇' : '🔊';
+                if (!AudioEngine.muted) AudioEngine.playSelect();
+            });
+
+            // -----------------------------------------------------------------
+            // 10. RENDERING ENGINE (60fps)
+            // -----------------------------------------------------------------
+            function drawBackground(dt) {
+                // Deep space nebula gradient
+                const bgGrad = ctx.createRadialGradient(
+                    state.cx, state.cy, 40,
+                    state.cx, state.cy, Math.max(state.width, state.height) * 0.85
+                );
+                bgGrad.addColorStop(0, '#131636');
+                bgGrad.addColorStop(0.45, '#090d24');
+                bgGrad.addColorStop(1, '#040611');
+                ctx.fillStyle = bgGrad;
+                ctx.fillRect(0, 0, state.width, state.height);
+
+                // Subtle colored nebula clouds
+                const neb1 = ctx.createRadialGradient(state.width * 0.2, state.height * 0.25, 10, state.width * 0.2, state.height * 0.25, state.width * 0.35);
+                neb1.addColorStop(0, 'rgba(139, 92, 246, 0.08)');
+                neb1.addColorStop(1, 'rgba(139, 92, 246, 0)');
+                ctx.fillStyle = neb1;
+                ctx.fillRect(0, 0, state.width, state.height);
+
+                const neb2 = ctx.createRadialGradient(state.width * 0.82, state.height * 0.78, 10, state.width * 0.82, state.height * 0.78, state.width * 0.35);
+                neb2.addColorStop(0, 'rgba(34, 211, 238, 0.07)');
+                neb2.addColorStop(1, 'rgba(34, 211, 238, 0)');
+                ctx.fillStyle = neb2;
+                ctx.fillRect(0, 0, state.width, state.height);
+
+                // Parallax offset from mouse
+                const px = (state.mouseX > 0 ? (state.mouseX - state.cx) / state.width : 0) * 18;
+                const py = (state.mouseY > 0 ? (state.mouseY - state.cy) / state.height : 0) * 18;
+
+                for (const s of state.stars) {
+                    const alpha = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(state.time * s.twinkleSpeed + s.phase));
+                    const sx = (s.x - px * s.depth + state.width) % state.width;
+                    const sy = (s.y - py * s.depth + state.height) % state.height;
+                    ctx.fillStyle = `hsla(${s.hue}, 80%, 88%, ${alpha})`;
+                    ctx.beginPath();
+                    ctx.arc(sx, sy, s.r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            function drawComfortZoneBoundary() {
+                const boundaryR = state.mode === 'arcade'
+                    ? state.maxRadius * 0.44
+                    : state.maxRadius * 0.96;
+
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(state.cx, state.cy, boundaryR, 0, Math.PI * 2);
+
+                if (state.mode === 'arcade') {
+                    const flash = state.arcade.shieldFlash;
+                    ctx.strokeStyle = flash > 0
+                        ? `rgba(244, 63, 94, ${0.5 + flash * 0.5})`
+                        : 'rgba(52, 211, 153, 0.55)';
+                    ctx.lineWidth = 3 + flash * 3;
+                    ctx.setLineDash([12, 8]);
+                    ctx.lineDashOffset = -state.time * 22;
+                    ctx.stroke();
+
+                    // Soft inner shield fill
+                    const shieldGrad = ctx.createRadialGradient(state.cx, state.cy, boundaryR * 0.7, state.cx, state.cy, boundaryR);
+                    shieldGrad.addColorStop(0, 'rgba(34, 211, 238, 0)');
+                    shieldGrad.addColorStop(1, flash > 0 ? 'rgba(244, 63, 94, 0.16)' : 'rgba(34, 211, 238, 0.08)');
+                    ctx.fillStyle = shieldGrad;
+                    ctx.fill();
+                } else {
+                    ctx.strokeStyle = 'rgba(167, 139, 250, 0.28)';
+                    ctx.lineWidth = 1.5;
+                    ctx.setLineDash([8, 10]);
+                    ctx.lineDashOffset = -state.time * 10;
+                    ctx.stroke();
+
+                    // Label along top of Comfort Zone
+                    ctx.setLineDash([]);
+                    ctx.font = '600 10px "Space Grotesk", sans-serif';
+                    ctx.fillStyle = 'rgba(167, 139, 250, 0.55)';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('✦ COMFORT ZONE BOUNDARY ✦', state.cx, state.cy - boundaryR - 8);
+                }
+                ctx.restore();
+            }
+
+            function drawCenterStar() {
+                const pulse = 1 + 0.06 * Math.sin(state.time * 2.4);
+                const coreR = 28 * pulse;
+
+                // Outer corona
+                const corona = ctx.createRadialGradient(state.cx, state.cy, coreR * 0.5, state.cx, state.cy, coreR * 3.2);
+                corona.addColorStop(0, 'rgba(254, 240, 138, 0.55)');
+                corona.addColorStop(0.4, 'rgba(167, 139, 250, 0.25)');
+                corona.addColorStop(1, 'rgba(167, 139, 250, 0)');
+                ctx.fillStyle = corona;
+                ctx.beginPath();
+                ctx.arc(state.cx, state.cy, coreR * 3.2, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Core sphere
+                const grad = ctx.createRadialGradient(state.cx - 8, state.cy - 8, 4, state.cx, state.cy, coreR);
+                grad.addColorStop(0, '#fef9c3');
+                grad.addColorStop(0.5, '#fbbf24');
+                grad.addColorStop(0.88, '#9333ea');
+                grad.addColorStop(1, '#581c87');
+
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(state.cx, state.cy, coreR, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Orbiting sparkles around Manchu
+                for (let i = 0; i < 4; i++) {
+                    const a = state.time * 1.3 + (i * Math.PI) / 2;
+                    const sx = state.cx + Math.cos(a) * (coreR + 12);
+                    const sy = state.cy + Math.sin(a) * (coreR + 12);
+                    ctx.fillStyle = 'rgba(254, 240, 138, 0.85)';
+                    ctx.beginPath();
+                    ctx.arc(sx, sy, 2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Label
+                ctx.font = '700 11px "Space Grotesk", sans-serif';
+                ctx.fillStyle = '#fef3c7';
+                ctx.textAlign = 'center';
+                ctx.fillText('MANCHU', state.cx, state.cy + coreR + 16);
+            }
+
+            function drawExplorePlanets(dt) {
+                // Draw Constellation of Manchu if all 6 harmonized
+                if (state.constellationUnlocked) {
+                    state.constellationProgress = Math.min(1, state.constellationProgress + dt * 0.8);
+                    ctx.save();
+                    ctx.strokeStyle = `rgba(251, 191, 36, ${0.38 * state.constellationProgress})`;
+                    ctx.lineWidth = 1.6;
+                    ctx.beginPath();
+                    PLANETS.forEach((p, idx) => {
+                        const pos = getPlanetPos(p);
+                        if (idx === 0) ctx.moveTo(pos.x, pos.y);
+                        else ctx.lineTo(pos.x, pos.y);
+                    });
+                    ctx.closePath();
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // Orbit rings & Constellation links to Manchu
+                PLANETS.forEach(p => {
+                    if (!state.paused) {
+                        p.angle += p.speed * dt;
+                    }
+                    const pos = getPlanetPos(p);
+                    const isHarm = state.harmonized.has(p.id);
+                    const isSel = state.selectedPlanet && state.selectedPlanet.id === p.id;
+
+                    // Orbit ring
+                    ctx.beginPath();
+                    ctx.arc(state.cx, state.cy, pos.orbitR, 0, Math.PI * 2);
+                    ctx.strokeStyle = isHarm
+                        ? 'rgba(251, 191, 36, 0.24)'
+                        : 'rgba(255, 255, 255, 0.08)';
+                    ctx.lineWidth = isSel ? 1.8 : 1;
+                    ctx.stroke();
+
+                    // Harmonized golden tether to Manchu
+                    if (isHarm) {
+                        ctx.beginPath();
+                        ctx.moveTo(state.cx, state.cy);
+                        ctx.lineTo(pos.x, pos.y);
+                        ctx.strokeStyle = 'rgba(251, 191, 36, 0.22)';
+                        ctx.lineWidth = 1.2;
+                        ctx.stroke();
+                    }
+
+                    // Planet Glow
+                    const glowGrad = ctx.createRadialGradient(pos.x, pos.y, p.radius * 0.4, pos.x, pos.y, p.radius * 2.1);
+                    glowGrad.addColorStop(0, isHarm ? 'rgba(251, 191, 36, 0.45)' : p.glow);
+                    glowGrad.addColorStop(1, 'rgba(0,0,0,0)');
+                    ctx.fillStyle = glowGrad;
+                    ctx.beginPath();
+                    ctx.arc(pos.x, pos.y, p.radius * 2.1, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Planet Body
+                    const bodyGrad = ctx.createRadialGradient(
+                        pos.x - p.radius * 0.35, pos.y - p.radius * 0.35, 2,
+                        pos.x, pos.y, p.radius
+                    );
+                    bodyGrad.addColorStop(0, p.colorA);
+                    bodyGrad.addColorStop(1, p.colorB);
+                    ctx.fillStyle = bodyGrad;
+                    ctx.beginPath();
+                    ctx.arc(pos.x, pos.y, p.radius, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Unique Planet Embellishments
+                    if (p.hasRing) {
+                        ctx.save();
+                        ctx.translate(pos.x, pos.y);
+                        ctx.rotate(-0.35);
+                        ctx.beginPath();
+                        ctx.ellipse(0, 0, p.radius * 1.75, p.radius * 0.48, 0, 0, Math.PI * 2);
+                        ctx.strokeStyle = 'rgba(165, 180, 252, 0.75)';
+                        ctx.lineWidth = 2.2;
+                        ctx.stroke();
+                        ctx.restore();
+                    }
+
+                    if (p.hasMusicParticles) {
+                        const ma = state.time * 2.2;
+                        ctx.fillStyle = '#fbcfe8';
+                        ctx.font = '10px sans-serif';
+                        ctx.fillText('♪', pos.x + Math.cos(ma) * (p.radius + 10), pos.y + Math.sin(ma) * (p.radius + 10));
+                    }
+
+                    if (p.hasChatMoons) {
+                        const ca = -state.time * 1.8;
+                        ctx.fillStyle = '#e9d5ff';
+                        ctx.beginPath();
+                        ctx.arc(pos.x + Math.cos(ca) * (p.radius + 9), pos.y + Math.sin(ca) * (p.radius + 9), 3.2, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+
+                    // Harmonized Golden Halo
+                    if (isHarm) {
+                        ctx.beginPath();
+                        ctx.arc(pos.x, pos.y, p.radius + 5, 0, Math.PI * 2);
+                        ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+                        ctx.lineWidth = 1.8;
+                        ctx.stroke();
+                    }
+
+                    // Planet Name Label
+                    ctx.font = '600 11px "Space Grotesk", sans-serif';
+                    ctx.fillStyle = isHarm ? '#fde68a' : '#e2e8f0';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(p.name, pos.x, pos.y + p.radius + 15);
+                });
+            }
+
+            function updateAndDrawArcade(dt) {
+                const a = state.arcade;
+                const shieldR = state.maxRadius * 0.44;
+
+                if (a.shieldFlash > 0) a.shieldFlash = Math.max(0, a.shieldFlash - dt * 2.5);
+
+                if (a.active) {
+                    a.timeLeft -= dt;
+                    if (a.timeLeft <= 0) {
+                        a.timeLeft = 0;
+                        updateArcadeHUD();
+                        endArcadeRound(true);
+                        return;
+                    }
+
+                    a.spawnTimer -= dt;
+                    if (a.spawnTimer <= 0) {
+                        spawnArcadeEntity();
+                        a.spawnTimer = Math.max(0.42, 1.05 - (45 - a.timeLeft) * 0.012);
+                    }
+                    updateArcadeHUD();
+                }
+
+                // Update & draw entities
+                for (let i = a.entities.length - 1; i >= 0; i--) {
+                    const ent = a.entities[i];
+                    ent.x += ent.vx * dt;
+                    ent.y += ent.vy * dt;
+                    ent.pulse += dt * 5;
+
+                    const dist = Math.hypot(ent.x - state.cx, ent.y - state.cy);
+
+                    // Collision with Comfort Zone Shield (Bad) or Manchu Core (Good)
+                    if (ent.isBad && dist <= shieldR + ent.radius * 0.5) {
+                        a.shield -= 20;
+                        a.combo = 1;
+                        a.shieldFlash = 1;
+                        spawnBurst(ent.x, ent.y, '#f43f5e', 24);
+                        spawnFloatingText(ent.x, ent.y, '-20% Shield!', '#fda4af');
+                        AudioEngine.playShieldHit();
+                        a.entities.splice(i, 1);
+                        updateArcadeHUD();
+                        if (a.shield <= 0 && a.active) {
+                            endArcadeRound(false);
+                        }
+                        continue;
+                    }
+
+                    if (!ent.isBad && dist <= 34) {
+                        const pts = 15 * a.combo;
+                        a.score += pts;
+                        spawnBurst(state.cx, state.cy, ent.color, 16);
+                        spawnFloatingText(state.cx, state.cy - 34, `+${pts} ${ent.label}`, '#a7f3d0');
+                        AudioEngine.playGoodOrb();
+                        a.entities.splice(i, 1);
+                        updateArcadeHUD();
+                        continue;
+                    }
+
+                    // Draw Entity
+                    const scale = 1 + (ent.isBad ? 0.08 * Math.sin(ent.pulse) : 0.05 * Math.sin(ent.pulse));
+                    const r = ent.radius * scale;
+
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.arc(ent.x, ent.y, r, 0, Math.PI * 2);
+                    ctx.fillStyle = ent.isBad ? 'rgba(244, 63, 94, 0.25)' : 'rgba(56, 189, 248, 0.22)';
+                    ctx.fill();
+                    ctx.strokeStyle = ent.color;
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+
+                    ctx.font = '18px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(ent.icon, ent.x, ent.y);
+
+                    ctx.font = '600 10px "Space Grotesk", sans-serif';
+                    ctx.fillStyle = ent.isBad ? '#fecdd3' : '#e0f2fe';
+                    ctx.fillText(ent.label, ent.x, ent.y + r + 11);
+                    ctx.restore();
+                }
+            }
+
+            function drawEffects(dt) {
+                // Starlight Lasers
+                for (let i = state.lasers.length - 1; i >= 0; i--) {
+                    const l = state.lasers[i];
+                    l.life -= dt * 4.5;
+                    if (l.life <= 0) {
+                        state.lasers.splice(i, 1);
+                        continue;
+                    }
+                    ctx.save();
+                    ctx.strokeStyle = l.color;
+                    ctx.globalAlpha = l.life;
+                    ctx.lineWidth = 3 * l.life;
+                    ctx.beginPath();
+                    ctx.moveTo(l.x1, l.y1);
+                    ctx.lineTo(l.x2, l.y2);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // Particles
+                for (let i = state.particles.length - 1; i >= 0; i--) {
+                    const p = state.particles[i];
+                    p.x += p.vx * dt;
+                    p.y += p.vy * dt;
+                    p.life -= p.decay * dt;
+                    if (p.life <= 0) {
+                        state.particles.splice(i, 1);
+                        continue;
+                    }
+                    ctx.save();
+                    ctx.globalAlpha = p.life;
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                // Floating Score / Resonance Texts
+                for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+                    const ft = state.floatingTexts[i];
+                    ft.y -= 36 * dt;
+                    ft.life -= dt * 0.9;
+                    if (ft.life <= 0) {
+                        state.floatingTexts.splice(i, 1);
+                        continue;
+                    }
+                    ctx.save();
+                    ctx.globalAlpha = ft.life;
+                    ctx.font = '700 13px "Space Grotesk", sans-serif';
+                    ctx.fillStyle = ft.color;
+                    ctx.textAlign = 'center';
+                    ctx.fillText(ft.text, ft.x, ft.y);
+                    ctx.restore();
+                }
+            }
+
+            // -----------------------------------------------------------------
+            // 11. MAIN ANIMATION LOOP
+            // -----------------------------------------------------------------
+            function animate(now) {
+                const dt = Math.min(0.05, (now - state.lastFrame) / 1000);
+                state.lastFrame = now;
+                state.time += dt;
+
+                drawBackground(dt);
+                drawComfortZoneBoundary();
+
+                if (state.mode === 'explore') {
+                    drawExplorePlanets(dt);
+                } else {
+                    updateAndDrawArcade(dt);
+                }
+
+                drawCenterStar();
+                drawEffects(dt);
+
+                requestAnimationFrame(animate);
+            }
+
+            window.onload = function () {
+                updateExploreHUD();
+                state.lastFrame = performance.now();
+                requestAnimationFrame(animate);
+            };
+        })();
+    </script>
+</body>
+</html>
